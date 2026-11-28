@@ -44,9 +44,7 @@ class LibraryView:
         elif kind == "History":
             buttons = [("Export", self.export), ("Clear history", self.delete)]
             more = []
-            ui.setting(
-                box, "Retention in days (0 disables history)", "retention", (0, 3650)
-            )
+            ui.setting(box, "Save conversation between sessions", "save_history", bool)
         else:
             buttons = [
                 ("Add", lambda: self.edit(True)),
@@ -237,8 +235,7 @@ class LibraryView:
         ):
             return
         if history:
-            self.ui.engine.call(self.ui.engine.recent.clear)
-            self.ui.work(self.kb.change, "DELETE FROM history")
+            self.ui.engine.call(self.ui.engine.clear)
         else:
             table = {
                 "Library": "docs",

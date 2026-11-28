@@ -14,6 +14,7 @@ FAST = {
     "gpt-5.6-luna": (0.4, 0.04, 2.4),
 }
 AUDIO = {"gpt-live-transcribe": 0.017, "gpt-transcribe": 0.0045}
+WEB_SEARCH_USD = 0.01  # Per search action, plus model input tokens.
 
 
 def price(model, count, cached, out, tier="default", writes=0):

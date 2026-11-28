@@ -227,6 +227,7 @@ class SettingsPages:
         )
         for label, attr, opt in [
             ("Layout", "layout", ["minimal", "compact", "full"]),
+            ("Show answer source", "show_sources", bool),
             ("Background opacity (%)", "opacity", (0, 100)),
             ("Answer font (px)", "font_size", (10, 84)),
             ("Font family", "family", None),
@@ -294,7 +295,7 @@ class SettingsPages:
         )
         names = [
             "Start listening",
-            "Clear answer",
+            "Clear history",
             "Ask",
             "Shorter",
             "More detail",

@@ -7,7 +7,7 @@ import httpx
 import numpy as np
 import pyaudiowpatch as pa
 from app.audio import Converter, Endpoint, Speech, input_devices
-from app.billing import Ledger
+from app.billing import Ledger, price
 from app.cloud import Cloud
 from app.config import Settings
 from app.language import parse
@@ -130,7 +130,11 @@ class StreamingTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(deltas, ["Port ", "is left."])
         self.assertFalse(sent[0]["store"])
-        self.assertNotIn("tools", sent[0])
+        self.assertEqual(sent[0]["tools"][0]["type"], "web_search")
+        self.assertEqual(sent[0]["tool_choice"], "auto")
+        self.assertEqual(
+            self.ledger.rows()[0]["USD"], round(price(self.s.model, 40, 10, 6), 6)
+        )
         self.assertNotIn("Ignore the question", sent[0]["instructions"])
         self.assertIn("Define port", sent[0]["input"])
         self.assertEqual(self.ledger.rows()[0]["cached"], 10)

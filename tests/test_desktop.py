@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 from app.config import Settings
+from app.conversation import Message
 from app.ui import PAGES, Window
 
 
@@ -65,7 +66,12 @@ class DesktopTests(unittest.TestCase):
         overlay.s.layout = "minimal"
         overlay.s.opacity = 40
         overlay.config()
-        overlay.answer.setText("Maritime English")
+        model = self.w.transcript
+        m = Message(
+            9000, 2**62, "Subject", "en", answer="Maritime English", painted=True
+        )
+        model.add(m)
+        overlay.chat.bottom()
         self.app.processEvents()
         image = overlay.grab().toImage().convertToFormat(QImage.Format_RGBA8888)
         import numpy as np
@@ -78,7 +84,13 @@ class DesktopTests(unittest.TestCase):
             np.any((pixels[:, :, 3] == 255) & (pixels[:, :, :3].min(axis=2) > 240))
         )
         self.assertTrue(overlay.testAttribute(Qt.WA_TranslucentBackground))
-        self.assertEqual(overlay.answer.font().pixelSize(), 26)
+        self.assertEqual(
+            overlay.chat.delegate.document(model.index(model.row(m.key)))
+            .defaultFont()
+            .pixelSize(),
+            26,
+        )
+        model.retract(m.key)
         self.assertGreater(
             overlay.geometry()
             .intersected(self.app.primaryScreen().availableGeometry())
@@ -97,7 +109,7 @@ class DesktopTests(unittest.TestCase):
             )
         )
         self.assertEqual(self.w.source, "dictionary")
-        self.assertEqual(self.w.overlay.answer.text(), self.w.answer)
+        self.assertEqual(self.w.transcript.entries[-1].answer, self.w.answer)
         self.assertFalse(self.w.ledger.rows())
         self.w.engine.call(
             self.w.engine.submit, "What are five obscure parts of the engine?"
@@ -105,16 +117,18 @@ class DesktopTests(unittest.TestCase):
         self.until(lambda: "obscure" in self.w.question)
         self.assertFalse(self.w.answer)
 
-    def test_superseded_answer_is_cancelled(self):
+    def test_new_question_during_stream_keeps_both_answers(self):
         w = self.w
         started = []
         stopped = []
+        released = asyncio.Event()
 
-        async def slow(s, key, q, intent, history, passages, delta, mark, mode):
+        async def slow(s, key, q, intent, history, passages, delta, mark, mode, on_web):
             started.append(q)
             delta("Old fragment")
             try:
-                await asyncio.sleep(10)
+                await released.wait()
+                delta(" completed.")
             finally:
                 stopped.append(True)
 
@@ -123,17 +137,44 @@ class DesktopTests(unittest.TestCase):
             patch.object(w.engine.cloud, "generate", slow),
         ):
             w.s.cloud_text = True
-            w.s.general_answers = True
             w.engine.call(w.engine.submit, "Explain an unseen topic about time.")
             self.until(lambda: bool(started))
             w.engine.call(w.engine.submit, "What is a lifeboat?")
-            self.until(
-                lambda: (
-                    bool(stopped)
-                    and w.source == "prepared"
-                    and "survival craft" in w.answer
-                )
-            )
+            self.until(lambda: w.source == "prepared" and "survival craft" in w.answer)
             self.assertNotIn("Old", w.answer)
+            self.assertFalse(stopped)
+            w.engine.call(released.set)
+            self.until(
+                lambda: w.transcript.entries[-2].answer == "Old fragment completed."
+            )
+            self.assertIn("survival craft", w.transcript.entries[-1].answer)
             w.s.cloud_text = False
-            w.s.general_answers = False
+
+    def test_web_source_toggle_keeps_clickable_citations_and_drops_stale_events(self):
+        w = self.w
+        w.nav.setCurrentRow(0)
+        gen = w.current_gen
+        w.event_in("reset", gen)
+        w.event_in("question", (gen, "Which notice?", "en", time.perf_counter(), 293))
+        w.event_in("delta", (gen, "One & two.", "general", ""))
+        citation = {
+            "end_index": 10,
+            "url": "https://example.org/notice",
+            "title": "Port <notice>",
+        }
+        w.event_in("web", (gen, [citation], 0))
+        self.assertEqual(w.source, "web")
+        doc = w.overlay.chat.delegate.document(w.transcript.index(0))
+        self.assertIn("Port &lt;notice&gt;", doc.toHtml())
+        w.changed("show_sources", False)
+        self.assertNotIn(w.t("Web Search"), w.source_text())
+        self.assertIn(
+            'href="https://example.org/notice"',
+            w.chat.delegate.document(w.transcript.index(0)).toHtml(),
+        )
+        self.assertEqual(w.answer, "One & two.")
+        w.event_in("reset", gen + 1)
+        w.event_in("web", (gen, [citation], 0))
+        self.assertFalse(w.citations)
+        self.assertEqual(w.transcript.rowCount(), 0)
+        w.changed("show_sources", True)

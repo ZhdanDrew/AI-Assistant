@@ -66,7 +66,7 @@ TABLES = {
     "terms": "id,doc,en,ru,uk,definition,aliases,example",
     "qa": "id,doc,q,a,lang,ref",
     "qa_vectors": "id,vector",
-    "history": "id,ts,q,a,source,lang",
+    "history": "id,ts,q,a,source,lang,details",
 }
 
 
@@ -82,6 +82,9 @@ def defaults(subject):
 
 
 def validate(values):
+    if isinstance(values, dict) and "general_answers" in values:
+        values = dict(values)
+        values.pop("general_answers")  # Version 1 archives and installed profiles.
     if not isinstance(values, dict) or set(values) != set(PROFILE_FIELDS):
         raise ValueError("Invalid exam profile settings")
     standard = Settings()
@@ -159,10 +162,25 @@ def restore_snapshot(library, data):
             if not isinstance(rows, list):
                 raise ValueError("Invalid rows in " + table)
             for row in rows:
+                if table == "history" and isinstance(row, list) and len(row) == 6:
+                    row.append("{}")
                 if not isinstance(row, list) or len(row) != len(fields):
                     raise ValueError("Invalid row in " + table)
                 for i, field in enumerate(fields):
                     value = row[i]
+                    if table == "history" and field == "details":
+                        if not isinstance(value, str):
+                            raise ValueError("Invalid conversation details")
+                        details = json.loads(value)
+                        if (
+                            not isinstance(details, dict)
+                            or not all(
+                                isinstance(details.get(k, ""), str)
+                                for k in ("ref", "notice")
+                            )
+                            or not isinstance(details.get("citations", []), list)
+                        ):
+                            raise ValueError("Invalid conversation details")
                     if field == "vector":
                         if value is None and table == "chunks":
                             continue
@@ -267,7 +285,9 @@ class Profiles:
             ).fetchone()
         if row is None:
             raise ValueError("Unknown exam profile")
-        return replace(global_settings, **json.loads(row[0]))
+        values = json.loads(row[0])
+        values.pop("general_answers", None)
+        return replace(global_settings, **values)
 
     def save(self, key, settings):
         value = validate(options(settings))
@@ -321,7 +341,7 @@ class Profiles:
     def export(self, settings, library, path):
         record = dict(
             format=FORMAT,
-            version=1,
+            version=2,
             settings=options(settings),
             library=snapshot(library),
         )
@@ -339,7 +359,7 @@ class Profiles:
         if (
             not isinstance(record, dict)
             or record.get("format") != FORMAT
-            or record.get("version") != 1
+            or record.get("version") not in (1, 2)
         ):
             raise ValueError("Unsupported exam profile archive")
         config = validate(record["settings"])

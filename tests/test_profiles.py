@@ -63,6 +63,32 @@ class ProfileTests(unittest.TestCase):
                     )
             self.assertEqual(profiles.path(LEGACY), path)
 
+    def test_retired_course_only_setting_in_catalog_and_archive(self):
+        settings, kb = self.open(LEGACY)
+        kb.history("What is a lifeboat?", "A survival craft.", "prepared", "en", 30)
+        with self.store.catalog() as db:
+            db.execute(
+                "UPDATE profiles SET settings=json_set(settings,'$.general_answers',json('false')) WHERE id=?",
+                (LEGACY,),
+            )
+        loaded = self.store.settings(LEGACY, self.base)
+        self.assertFalse(hasattr(loaded, "general_answers"))
+        archive = self.root / "old.examprofile"
+        self.store.export(settings, kb, archive)
+        record = json.loads(gzip.decompress(archive.read_bytes()))
+        self.assertNotIn("general_answers", record["settings"])
+        record["version"] = 1
+        record["library"]["history"][0].pop()
+        record["settings"]["general_answers"] = False
+        archive.write_bytes(gzip.compress(json.dumps(record).encode()))
+        imported, copied = self.open(self.store.import_file(archive))
+        self.assertEqual(
+            copied.rows("SELECT a,details FROM history"),
+            [{"a": "A survival craft.", "details": "{}"}],
+        )
+        self.assertFalse(hasattr(imported, "general_answers"))
+        self.assertEqual(imported.answer_language, loaded.answer_language)
+
     def test_subject_isolation_with_identical_sources_and_questions(self):
         q = "What is a cell?"
         first = self.store.create("Biology")
@@ -141,12 +167,12 @@ class ProfileTests(unittest.TestCase):
                 settings.subject,
                 [("p. 2", "A rate of change.")],
             )
-        k.save_qa(
-            "What is a derivative?",
-            "An instantaneous rate of change.",
-            doc=doc,
-            ref="p. 2",
-        )
+            k.save_qa(
+                "What is a derivative?",
+                "An instantaneous rate of change.",
+                doc=doc,
+                ref="p. 2",
+            )
         k.save_term(("rate", "скорость", "швидкість", "", "", ""))
         k.history("Earlier?", "Earlier answer", "prepared", "en", 30)
         k.change("UPDATE chunks SET vector=?", (vectors.tobytes(),))
@@ -196,9 +222,10 @@ class ProfileTests(unittest.TestCase):
         key = self.store.create("Physics")
         settings, k = self.open(key)
         settings.answer_language = "uk"
-        k.save_qa(
-            "What is momentum?", "Імпульс дорівнює добутку маси на швидкість.", "uk"
-        )
+        with patch("app.knowledge.locate", return_value=None):
+            k.save_qa(
+                "What is momentum?", "Імпульс дорівнює добутку маси на швидкість.", "uk"
+            )
         vector = np.eye(1, 384, dtype=np.float32)
         k.change("INSERT INTO qa_vectors SELECT id,? FROM qa", (vector.tobytes(),))
         k.encoder = Mock()
@@ -310,7 +337,7 @@ class ProfileDesktopTests(unittest.TestCase):
                 w.close()
                 app.processEvents()
 
-    def test_profile_management_controls_and_material_only_default(self):
+    def test_profile_management_controls_and_automatic_fallback(self):
         from PySide6.QtWidgets import QMessageBox
 
         app = QApplication.instance() or QApplication([])
@@ -349,9 +376,15 @@ class ProfileDesktopTests(unittest.TestCase):
                         w.engine.cloud, "generate", new_callable=AsyncMock
                     ) as generate,
                 ):
+
+                    async def general(*args):
+                        self.assertEqual(args[5], [])
+                        args[6]("Fresco is painting on fresh plaster.")
+
+                    generate.side_effect = general
                     w.engine.call(w.engine.submit, "What is a fresco?")
-                    until(lambda: "подтверждающих" in w.overlay.notice.text())
-                    generate.assert_not_awaited()
+                    until(lambda: w.answer == "Fresco is painting on fresh plaster.")
+                    self.assertEqual(w.source, "general")
                     w.kb.index(
                         "Lecture",
                         "fresco",
@@ -362,23 +395,34 @@ class ProfileDesktopTests(unittest.TestCase):
                     async def unsupported(*args):
                         delta = args[6]
                         delta("[")
-                        delta("0] Unsupported content")
-                        delta(" belongs elsewhere.")
+                        self.assertTrue(args[5])
+                        delta("0] Other fresco techniques")
+                        delta(" include painting on dry plaster.")
 
                     generate.side_effect = unsupported
                     w.engine.call(
-                        w.engine.submit, "Explain the fresco mentioned in the lecture."
+                        w.engine.submit, "Which other fresco painting techniques exist?"
                     )
                     until(
                         lambda: (
-                            generate.await_count == 1 and w.engine.answer_task.done()
+                            w.answer
+                            == "Other fresco techniques include painting on dry plaster."
                         )
                     )
-                    self.assertFalse(w.answer)
-                    self.assertFalse(w.kb.rows("SELECT * FROM history"))
+                    self.assertEqual(w.source, "general")
+                    self.assertEqual(len(w.kb.rows("SELECT * FROM history")), 2)
 
                     async def supported(
-                        settings, key, q, intent, history, passages, delta, mark, mode
+                        settings,
+                        key,
+                        q,
+                        intent,
+                        history,
+                        passages,
+                        delta,
+                        mark,
+                        mode,
+                        on_web,
                     ):
                         self.assertEqual([p["name"] for p in passages], ["Lecture"])
                         delta("[")
@@ -474,7 +518,6 @@ class ProfileDesktopTests(unittest.TestCase):
                     patch.object(w.engine.cloud, "generate", pending),
                 ):
                     w.changed("cloud_text", True)
-                    w.changed("general_answers", True)
                     w.engine.call(w.engine.submit, "Describe a new training scenario.")
                     until(lambda: bool(started))
                     w.profile_picker.setCurrentIndex(
@@ -482,7 +525,7 @@ class ProfileDesktopTests(unittest.TestCase):
                     )
                     until(lambda: w.profile_key == navigation and not w.profile_busy)
                 self.assertTrue(stopped)
-                self.assertEqual(w.overlay.answer.text(), "")
+                self.assertEqual(w.transcript.rowCount(), 0)
                 self.assertEqual(list(w.engine.recent), [])
                 self.assertIs(w.kb, w.engine.kb)
                 self.assertNotIn("lifeboat", w.kb.terms)

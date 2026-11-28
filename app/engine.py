@@ -1,20 +1,25 @@
 import asyncio
 import json
+import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 from contextlib import suppress
-from time import perf_counter
+from time import perf_counter, time_ns
 
 import numpy as np
+import httpx
 
 from .config import api_key
 from .billing import Limit
 from .cloud import Cloud
-from .language import NAMES, norm, parse
+from .language import Intent, NAMES, norm, parse
 from .speech import Listener, LocalSpeech
 
 
 def safe_error(exc):
+    if isinstance(exc, (httpx.TransportError, TimeoutError, ConnectionError)):
+        return "connection_failed"
     if hasattr(exc, "response") and exc.response is not None:
         return f"OpenAI HTTP {exc.response.status_code}"
     if (
@@ -39,28 +44,67 @@ class Engine:
         )
         self.thread.start()
         self.generation = 0
+        self.session_id = max(
+            time_ns(),
+            library.rows("SELECT coalesce(max(id),0) AS last FROM history")[0]["last"],
+        )
+        self.jobs = {}
+        self.overflow = None
+        self.slots = asyncio.Semaphore(4)
+        self.turns = {}
+        self.tracing = {}
+        self.last_partial = {}
+        self.provisional = {}
+        self.responses = {}
+        self.epoch = 0
+        self.writer = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="chat-history"
+        )
+        self.writes = set()
         self.answer_task = self.listener = self.spec = None
-        self.recent = self.conversation(library)
+        self.context = self.conversation(library)
         self.traces = deque(maxlen=1000)
-        self.trace = {}
-        self.live_trace = None
-        self.last_question = ""
-        self.last_time = 0
         self.preview_cache = None
         self.speech_tail = None
-        self.last_spec = 0
         self.library_jobs = set()
         self.preparations = set()
         self.live_input = False
         self.switching = False
         self.initial_preload = self.request(
-            self.library_work(asyncio.to_thread(self.kb.preload))
+            self.library_work(asyncio.to_thread(self.preload, library))
         )
 
     @staticmethod
+    def preload(library):
+        if library.answers or library.has_passages:
+            library.preload()
+
+    @staticmethod
     def conversation(library):
-        rows = library.rows("SELECT q,a,lang FROM history ORDER BY id DESC LIMIT 4")
-        return deque(((r["q"], r["a"], r["lang"]) for r in reversed(rows)), maxlen=4)
+        rows = library.rows(
+            "SELECT id,q,a,lang FROM history WHERE a<>'' ORDER BY id DESC LIMIT 4"
+        )
+        return {r["id"]: (r["q"], r["a"], r["lang"]) for r in reversed(rows)}
+
+    @property
+    def recent(self):
+        return [self.context[key] for key in sorted(self.context)]
+
+    def write_history(self, fn, *args):
+        future = self.loop.run_in_executor(self.writer, fn, *args)
+        self.writes.add(future)
+
+        def finished(job):
+            self.writes.discard(job)
+            if not job.cancelled() and (exc := job.exception()):
+                self.emit("status", safe_error(exc))
+
+        future.add_done_callback(finished)
+        return future
+
+    async def flush_history(self):
+        if self.writes:
+            await asyncio.gather(*tuple(self.writes), return_exceptions=True)
 
     async def library_work(self, operation):
         # A cancelled UI/answer coroutine can leave a worker thread running.
@@ -92,8 +136,7 @@ class Engine:
                 with old.model_lock:
                     if library.embedding_name == old.embedding_name:
                         library.encoder = old.encoder
-                library.prune(settings.retention)
-                library.preload()
+                self.preload(library)
                 return library
             except BaseException:
                 library.db.close()
@@ -101,13 +144,14 @@ class Engine:
 
         if self.listener:
             await self.listen()
-        self.clear()
-        tasks = [
-            job for job in (self.answer_task, self.spec, *self.preparations) if job
-        ]
+        tasks = [*self.jobs.values(), *self.preparations]
+        if self.spec:
+            tasks.append(self.spec)
+        self.interrupt()
         for job in tasks:
             job.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        await self.flush_history()
         if self.library_jobs:
             await asyncio.gather(*tuple(self.library_jobs), return_exceptions=True)
         library = None
@@ -119,15 +163,14 @@ class Engine:
             if library is not None:
                 library.db.close()
             raise
-        self.s, self.kb, self.recent = settings, library, recent
-        self.trace, self.live_trace, self.preview_cache, self.speech_tail = (
-            {},
-            None,
-            None,
-            None,
-        )
+        self.s, self.kb, self.context = settings, library, recent
+        last = library.rows("SELECT coalesce(max(id),0) AS last FROM history")[0][
+            "last"
+        ]
+        self.session_id = max(self.session_id, last - self.generation)
+        self.preview_cache = self.speech_tail = None
         self.traces.clear()
-        self.last_spec = 0
+        self.emit("reset", self.generation)
         old.db.close()
         self.emit("profile_active", (key, settings, library))
 
@@ -144,234 +187,406 @@ class Engine:
         f.add_done_callback(result)
         return f
 
-    def invalidate(self):
-        self.generation += 1
-        if self.answer_task:
-            self.answer_task.cancel()
-        self.emit("reset", self.generation)
-        return self.generation
+    def interrupt(self):
+        self.epoch += 1
+        if self.overflow is not None:
+            for (gen,) in self.overflow.execute("SELECT response FROM waiting"):
+                self.emit("unavailable", (gen, "stream_interrupted"))
+            self.overflow.close()
+            self.overflow = None
+        for gen, job in list(self.jobs.items()):
+            job.cancel()
+            self.emit("unavailable", (gen, "stream_interrupted"))
+        if self.spec:
+            self.spec.cancel()
+        self.preview_cache = None
+        self.turns.clear()
+        self.last_partial.clear()
+        self.provisional.clear()
+        self.speech_tail = None
 
     def clear(self):
-        self.invalidate()
-        self.last_question = ""
+        self.interrupt()
+        self.context.clear()
+        self.write_history(self.kb.clear_history).add_done_callback(
+            lambda _: self.emit("library", None)
+        )
+        self.emit("reset", self.generation)
+        self.emit("history_cleared", None)
+
+    def next_id(self):
+        self.generation += 1
+        return self.generation
 
     def speech_event(self, kind, value):
         if kind == "speech":
-            self.generation += 1
-            if self.answer_task:
-                self.answer_task.cancel()
-            self.emit("listening_turn", self.generation)
-            self.trace = {"audio_capture": value.capture}
-            self.preview_cache = None
-            if self.spec:
-                self.spec.cancel()
-        elif kind == "fragment":
-            self.speech_tail = value[:2]
-        elif kind in ("partial", "final"):
-            turn, text, lang = value
-            self.trace.setdefault("first_transcript", perf_counter())
-            self.emit("transcript", (self.generation, text))
-            if kind == "partial":
-                if len(text) > 5 and perf_counter() - self.last_spec > 0.18:
-                    self.last_spec = perf_counter()
-                    if self.spec:
-                        self.spec.cancel()
-                    self.spec = asyncio.create_task(self.preview(text))
-                return
-            self.trace.update(
-                last_speech=turn.last_voice,
-                endpoint=turn.endpoint,
-                final_transcript=perf_counter(),
-            )
-            if self.speech_tail:
-                previous, fragment = self.speech_tail
-                gap = turn.capture - previous.endpoint
-                if (
-                    0 <= gap <= 1.15
-                    and not parse(fragment, self.s).question
-                    and not parse(text, self.s).question
-                ):
-                    text = fragment + " " + text
-            self.speech_tail = (turn, text)
-            intent = parse(text, self.s)
-            known_question = (norm(text), intent.target) in self.kb.answers
-            if (intent.question or known_question) and (
-                norm(text) != self.last_question or perf_counter() - self.last_time > 2
-            ):
-                self.submit(text, None, self.trace.copy(), lang)
-        else:
+            gen = self.next_id()
+            self.turns[value.serial] = (gen, {"audio_capture": value.capture})
+            self.emit("listening_turn", gen)
+            return
+        if kind == "endpoint":
+            self.early_answer(value)
+            return
+        if kind not in ("partial", "final"):
             self.emit(kind, value)
+            return
+        turn, text, lang = value
+        entry = self.turns.get(turn.serial)
+        if not entry:
+            return
+        gen, trace = entry
+        trace.setdefault("first_transcript", perf_counter())
+        self.emit("transcript", (gen, text))
+        if kind == "partial":
+            normalized = norm(text)
+            previous = self.last_partial.get(turn.serial)
+            confirmed = bool(
+                previous
+                and (
+                    previous[0] == normalized
+                    or text.rstrip().endswith(("?", "."))
+                    and normalized.startswith(previous[0] + " ")
+                )
+            )
+            self.last_partial[turn.serial] = (normalized, text, lang, confirmed)
+            if len(normalized) >= 5 and (confirmed or text.rstrip().endswith("?")):
+                if self.spec is None or self.spec.done():
+                    self.spec = asyncio.create_task(self.preview(text))
+            if turn.endpoint:
+                self.early_answer(turn)
+            return
+        self.turns.pop(turn.serial)
+        self.last_partial.pop(turn.serial, None)
+        draft = self.provisional.pop(turn.serial, None)
+        if draft and (not text or norm(text) == draft):
+            return
+        trace.update(
+            last_speech=turn.last_voice,
+            endpoint=turn.endpoint,
+            final_transcript=perf_counter(),
+        )
+        intent = parse(text, self.s)
+        if self.speech_tail:
+            previous, fragment = self.speech_tail
+            if (
+                0 <= turn.capture - previous.endpoint <= 1.15
+                and not parse(fragment, self.s).question
+                and not intent.question
+            ):
+                text = fragment + " " + text
+                intent = parse(text, self.s)
+        if not self.speech_tail or turn.capture >= self.speech_tail[0].capture:
+            self.speech_tail = (turn, text)
+        if intent.question or (norm(text), intent.target) in self.kb.answers:
+            self.submit(text, trace=trace, detected=lang, gen=gen, revised=bool(draft))
+        elif draft:
+            key = self.session_id + gen
+            self.cancel_provisional(key)
+            self.context.pop(key, None)
+            self.write_history(self.kb.retract_turn, key)
+            self.emit("retract", (gen, key))
+
+    def early_answer(self, turn):
+        partial = self.last_partial.get(turn.serial)
+        if (
+            not partial
+            or turn.serial in self.provisional
+            or turn.serial not in self.turns
+        ):
+            return
+        normalized, text, lang, confirmed = partial
+        intent = parse(text, self.s)
+        if not intent.question or not text.rstrip().endswith(("?", ".")):
+            return
+        if not confirmed and not self.kb.instant(text, intent):
+            return
+        gen, trace = self.turns[turn.serial]
+        trace.update(last_speech=turn.last_voice, endpoint=turn.endpoint)
+        self.provisional[turn.serial] = normalized
+        self.submit(text, trace=trace.copy(), detected=lang, gen=gen)
+
+    def cancel_provisional(self, key):
+        if self.overflow is not None:
+            self.overflow.execute("DELETE FROM waiting WHERE question=?", (key,))
+        old = self.responses.pop(key, None)
+        if old in self.jobs:
+            self.jobs[old].cancel()
 
     async def preview(self, text):
         intent = parse(text, self.s)
-        if intent.question:
-            hit = self.kb.instant(text, intent)
-            found = (
-                []
-                if hit
-                else await self.library_work(
-                    asyncio.to_thread(self.kb.search, text, 3, False)
-                )
+        if not intent.question or not (self.kb.has_passages or self.kb.answers):
+            return
+        revision = self.kb.revision
+        hit = self.kb.instant(text, intent)
+        passages = []
+        if not hit and intent.kind != "followup":
+            hit, passages = await self.library_work(
+                asyncio.to_thread(self.kb.retrieve, text, intent, self.s, text)
             )
-            self.preview_cache = (norm(text), hit, found)
+        self.preview_cache = (norm(text), revision, intent.target, hit, passages)
 
-    def submit(self, text, mode=None, trace=None, detected=""):
+    def submit(self, text, mode=None, trace=None, detected="", gen=None, revised=False):
         text = text.strip()[:4000]
         if not text or self.switching:
             return
-        gen = self.invalidate()
-        self.last_question, self.last_time = norm(text), perf_counter()
-        self.answer_task = asyncio.create_task(
-            self.answer(
-                gen, text, mode, trace or {"submitted": self.last_time}, detected
-            )
+        gen = gen if gen is not None else self.next_id()
+        trace = trace or {"submitted": perf_counter()}
+        key = self.session_id + gen
+        if revised:
+            self.cancel_provisional(key)
+            gen = self.next_id()
+        history = [self.context[i] for i in sorted(self.context) if i < key]
+        intent = parse(text, self.s, history[-1][2] if history else None)
+        if self.s.retention:
+            self.write_history(self.kb.begin_turn, key, text, intent.target, revised)
+        self.emit(
+            "question",
+            (
+                gen,
+                text,
+                detected or intent.language,
+                trace.get("last_speech", trace.get("submitted", perf_counter())),
+                key,
+            ),
         )
+        self.context[key] = (text, "", intent.target)
+        if len(self.context) > 4:
+            del self.context[min(self.context)]
 
-    async def answer(self, gen, question, mode, trace, detected):
-        self.live_trace = (gen, trace)
+        if len(self.jobs) >= 36:
+            # Keep bursts outside the bounded task queue. SQLite removes its private
+            # temporary file on close. Session-only profiles keep this spool in RAM.
+            if self.overflow is None:
+                self.overflow = sqlite3.connect(
+                    "" if self.s.save_history else ":memory:"
+                )
+                self.overflow.execute(
+                    "CREATE TABLE waiting(response INTEGER PRIMARY KEY,question INTEGER,payload TEXT)"
+                )
+            payload = json.dumps(
+                [text, mode, trace, vars(intent), history], ensure_ascii=False
+            )
+            self.overflow.execute(
+                "INSERT INTO waiting VALUES(?,?,?)", (gen, key, payload)
+            )
+        else:
+            self.start_answer(gen, key, text, mode, trace, intent, history)
+        return gen
+
+    def start_answer(self, gen, key, text, mode, trace, intent, history):
+        task = asyncio.create_task(
+            self.answer(gen, key, text, mode, trace, intent, history)
+        )
+        self.jobs[gen] = self.answer_task = task
+        self.responses[key] = gen
+
+        def finished(done):
+            self.jobs.pop(gen, None)
+            if self.responses.get(key) == gen:
+                self.responses.pop(key, None)
+            if not done.cancelled() and (exc := done.exception()):
+                self.emit("unavailable", (gen, safe_error(exc)))
+            if self.overflow is not None:
+                row = self.overflow.execute(
+                    "SELECT * FROM waiting ORDER BY response LIMIT 1"
+                ).fetchone()
+                if row:
+                    next_gen, next_key, payload = row
+                    self.overflow.execute(
+                        "DELETE FROM waiting WHERE response=?", (next_gen,)
+                    )
+                    q, mode, trace, intent, history = json.loads(payload)
+                    self.start_answer(
+                        next_gen, next_key, q, mode, trace, Intent(**intent), history
+                    )
+                else:
+                    self.overflow.close()
+                    self.overflow = None
+
+        task.add_done_callback(finished)
+
+    async def answer(self, gen, key_id, question, mode, trace, intent, history):
+        self.tracing[gen] = trace
+        epoch = self.epoch
 
         def mark(k):
             trace.setdefault(k, perf_counter())
 
         mark("intent")
-        intent = parse(question, self.s, self.recent[-1][2] if self.recent else None)
-        self.emit(
-            "question",
-            (
-                gen,
-                question,
-                detected or intent.language,
-                trace.get("last_speech", trace.get("submitted", perf_counter())),
-            ),
-        )
         mark("retrieval_start")
         hit = self.kb.instant(question, intent)
         mark("dictionary_done")
-        if not hit:
-            if not self.initial_preload.done():
-                await asyncio.shield(asyncio.wrap_future(self.initial_preload))
-            hit = await self.library_work(
-                asyncio.to_thread(self.kb.related_answer, question, intent, self.s)
-            )
         parts = []
+        passages = []
         source = ref = ""
+        prefix = ""
+        removed = 0
+        citations = []
+        notice = ""
+        last_save = 0
+
+        def persist(pending=False):
+            if self.s.retention and self.responses.get(key_id) == gen:
+                return self.write_history(
+                    self.kb.update_turn,
+                    key_id,
+                    "".join(parts),
+                    source,
+                    {
+                        "ref": ref,
+                        "citations": citations,
+                        "notice": "stream_interrupted" if pending else notice,
+                    },
+                )
 
         def delta(text):
-            if gen == self.generation:
+            nonlocal last_save
+            if epoch == self.epoch and self.responses.get(key_id) == gen and text:
                 parts.append(text)
                 self.emit("delta", (gen, text, source, ref))
+                if perf_counter() - last_save > 1:
+                    persist(True)
+                    last_save = perf_counter()
+
+        def web_used(annotations):
+            nonlocal source, ref
+            source, ref = "web", ""
+            if epoch == self.epoch:
+                citations[:] = [
+                    dict(a, end_index=max(0, a.get("end_index", 0) - removed))
+                    for a in annotations
+                ]
+                self.emit("web", (gen, annotations, removed))
 
         try:
-            if hit and (
-                not mode or not self.s.cloud_text or self.s.performance == "offline"
-            ):
+            search = question
+            if intent.kind == "followup" and history:
+                search = history[-1][0] + " " + question
+            if not hit and (self.kb.answers or self.kb.has_passages):
+                try:
+                    if not self.initial_preload.done():
+                        await asyncio.shield(asyncio.wrap_future(self.initial_preload))
+                    cache = self.preview_cache
+                    if (
+                        cache
+                        and cache[:3] == (norm(search), self.kb.revision, intent.target)
+                        and intent.kind != "followup"
+                    ):
+                        hit, passages = cache[3:]
+                    else:
+                        hit, passages = await self.library_work(
+                            asyncio.to_thread(
+                                self.kb.retrieve, question, intent, self.s, search
+                            )
+                        )
+                except (RuntimeError, OSError, ValueError):
+                    # The lexical index also works if a local embedding model fails.
+                    if self.kb.has_passages:
+                        passages = await self.library_work(
+                            asyncio.to_thread(self.kb.search, search, 3, False)
+                        )
+            mark("retrieval_done")
+            online = self.s.cloud_text and self.s.performance != "offline"
+            key = api_key() if online and (not hit or mode) else ""
+            if hit and (not mode or not key):
                 answer, source, ref = hit
-                mark("retrieval_done")
                 delta(answer)
-            else:
-                search = question
-                if intent.kind == "followup" and self.recent:
-                    search = self.recent[-1][0] + " " + question
-                passages = await self.library_work(
-                    asyncio.to_thread(self.kb.search, search)
-                )
-                if (
-                    not passages
-                    and self.preview_cache
-                    and self.preview_cache[0] == norm(search)
-                ):
-                    passages = self.preview_cache[2]
+            elif key:
                 evidence = hit
-                if not evidence and intent.kind == "followup" and self.recent:
-                    prior = self.recent[-1][0]
+                if not evidence and intent.kind == "followup" and history:
+                    prior = history[-1][0]
                     evidence = self.kb.instant(prior, parse(prior, self.s))
                 if evidence:
                     passages = [
                         {"name": evidence[2], "ref": "", "text": evidence[0]},
                         *passages,
                     ][:3]
-                mark("retrieval_done")
-                key = (
-                    api_key()
-                    if self.s.cloud_text and self.s.performance != "offline"
-                    else ""
-                )
-                if key and (passages or self.s.general_answers):
-                    source = "general"
-                    prefix = ""
-                    resolved = not passages
+                source = "general"
+                resolved = not passages
 
-                    def sourced_delta(text):
-                        nonlocal prefix, resolved, source, ref
-                        if resolved:
-                            if self.s.general_answers or source == "grounded":
-                                delta(text)
-                            return
-                        prefix += text
-                        lead = prefix.lstrip()
-                        if not lead or (
-                            lead.startswith("[") and "]" not in lead and len(lead) < 8
-                        ):
-                            return
-                        resolved = True
-                        if len(lead) >= 3 and lead[:3] in ("[0]", "[1]", "[2]", "[3]"):
-                            index = int(lead[1]) - 1
-                            if 0 <= index < len(passages):
+                def sourced_delta(text):
+                    nonlocal prefix, removed, resolved, source, ref
+                    if resolved:
+                        delta(text)
+                        return
+                    prefix += text
+                    lead = prefix.lstrip()
+                    if not lead or lead in ("[", "[0", "[1", "[2", "[3"):
+                        return
+                    resolved = True
+                    if lead[:3] in ("[0]", "[1]", "[2]", "[3]"):
+                        index = int(lead[1]) - 1
+                        if source != "web" and 0 <= index < len(passages):
+                            if evidence and index == 0:
+                                _, source, ref = evidence
+                            else:
                                 source = "grounded"
                                 p = passages[index]
                                 ref = (p["name"] + " " + p["ref"]).strip()
-                            lead = lead[3:].lstrip()
-                        if lead and (self.s.general_answers or source == "grounded"):
-                            delta(lead)
+                        lead = lead[3:].lstrip()
+                    removed = len(prefix) - len(lead)
+                    delta(lead)
 
+                async with self.slots:
                     await self.cloud.generate(
                         self.s,
                         key,
                         question,
                         intent,
-                        list(self.recent),
+                        history,
                         passages,
                         sourced_delta,
                         mark,
                         mode,
+                        web_used,
                     )
-                    if not self.s.general_answers and not parts:
-                        source = ""
-                        self.emit(
-                            "unavailable",
-                            (gen, "No supporting material in this profile."),
-                        )
-                        return
-                else:
-                    if passages:
-                        self.emit("excerpt", (gen, passages[0]))
-                    reason = (
-                        "No supporting material in this profile."
-                        if key and not passages
-                        else "no_local_answer"
-                    )
-                    self.emit("unavailable", (gen, reason))
-                    return
-            mark("complete")
-            if gen == self.generation and parts:
-                answer = "".join(parts)
-                self.recent.append((question, answer, intent.target))
-                self.kb.history(
-                    question, answer, source, intent.target, self.s.retention
+                if not parts or not "".join(parts).strip():
+                    raise RuntimeError("empty_response")
+            else:
+                if passages:
+                    self.emit("excerpt", (gen, passages[0]))
+                    source = "excerpt"
+                    parts.append(passages[0]["text"])
+                    ref = (passages[0]["name"] + " " + passages[0]["ref"]).strip()
+                reason = (
+                    "offline_answer"
+                    if self.s.performance == "offline"
+                    else "no_key"
+                    if online
+                    else "text_disabled"
                 )
-                self.emit("answer_done", (gen, answer))
+                notice = reason
+                self.emit("unavailable", (gen, reason))
+                return
+            mark("complete")
+            if epoch == self.epoch and parts:
+                answer = "".join(parts)
+                if key_id in self.context:
+                    self.context[key_id] = (question, answer, intent.target)
         except asyncio.CancelledError:
+            notice = "stream_interrupted"
             raise
         except Exception as exc:
-            self.emit("unavailable", (gen, safe_error(exc)))
+            notice = safe_error(exc)
+            self.emit("unavailable", (gen, notice))
             if not parts and hit:
                 answer, source, ref = hit
                 delta(answer)
-            elif not parts and locals().get("passages"):
+            elif not parts and passages:
+                source = "excerpt"
                 self.emit("excerpt", (gen, passages[0]))
+                parts.append(passages[0]["text"])
+                ref = (passages[0]["name"] + " " + passages[0]["ref"]).strip()
             elif parts:
+                notice = "stream_interrupted"
                 self.emit("unavailable", (gen, "stream_interrupted"))
         finally:
+            saved = persist()
+            if saved:
+                await asyncio.shield(saved)
+            if "complete" in trace and epoch == self.epoch and parts:
+                self.emit("answer_done", (gen, "".join(parts)))
+            self.tracing.pop(gen, None)
             trace.update(id=gen, source=source or "miss")
             self.traces.append(trace)
 
@@ -380,8 +595,8 @@ class Engine:
             if t["id"] == gen:
                 t.setdefault("first_paint", when)
                 return
-        if self.live_trace and self.live_trace[0] == gen:
-            self.live_trace[1].setdefault("first_paint", when)
+        if gen in self.tracing:
+            self.tracing[gen].setdefault("first_paint", when)
 
     def metrics(self):
         out = {}
@@ -421,17 +636,37 @@ class Engine:
             self.speech_tail = None
             self.emit("listening", True)
             try:
-                key = (
-                    api_key()
-                    if self.s.cloud_audio and self.s.performance != "offline"
-                    else ""
-                )
+                key = ""
+                if self.s.cloud_audio and self.s.performance != "offline":
+                    try:
+                        key = api_key()
+                    except (OSError, ValueError) as exc:
+                        self.emit("status", safe_error(exc))
                 if self.s.cloud_audio and not key:
                     self.emit("status", "no_key")
-                worker = Listener(
-                    self.s, key, self.ledger, self.local, self.speech_event
-                )
-                await worker.run(wav)
+                delay = 0.5
+                while True:
+                    self.turns.clear()
+                    self.last_partial.clear()
+                    self.provisional.clear()
+                    self.speech_tail = None
+                    started = perf_counter()
+                    try:
+                        worker = Listener(
+                            self.s, key, self.ledger, self.local, self.speech_event
+                        )
+                        await worker.run(wav)
+                        if wav:
+                            break
+                        self.emit("status", "capture_recovery")
+                    except Exception as exc:
+                        if wav:
+                            raise
+                        self.emit("status", safe_error(exc))
+                    if perf_counter() - started > 30:
+                        delay = 0.5
+                    await asyncio.sleep(delay)
+                    delay = min(10, delay * 2)
             finally:
                 self.live_input = False
                 self.emit("listening", False)
@@ -541,6 +776,7 @@ class Engine:
         self.emit("library", None)
 
     async def stop(self):
+        self.interrupt()
         jobs = [
             t
             for t in asyncio.all_tasks()
@@ -551,7 +787,10 @@ class Engine:
         await asyncio.gather(*jobs, return_exceptions=True)
         if self.library_jobs:
             await asyncio.gather(*tuple(self.library_jobs), return_exceptions=True)
+        await self.flush_history()
         await self.cloud.client.aclose()
+        await self.loop.shutdown_asyncgens()
+        self.writer.shutdown(wait=True)
         self.local.executor.shutdown(wait=False, cancel_futures=True)
 
     def close(self):
@@ -561,3 +800,5 @@ class Engine:
         finally:
             self.loop.call_soon_threadsafe(self.loop.stop)
             self.thread.join(2)
+            if not self.thread.is_alive():
+                self.loop.close()

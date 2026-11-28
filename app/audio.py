@@ -71,17 +71,26 @@ class Capture:
         self.frames = queue.Queue(maxsize=150)
         self.stop = threading.Event()
         self.dropped = 0
+        self.drop_segments = self.frame_count = 0
+        self.overrun = False
         self.thread = threading.Thread(
             target=self.run, name="audio-capture", daemon=True
         )
 
     def put(self, data):
+        if data is not None:
+            self.frame_count += 1
         if self.frames.full():
             try:
                 self.frames.get_nowait()
                 self.dropped += 1
+                if not self.overrun:
+                    self.drop_segments += 1
+                self.overrun = True
             except queue.Empty:
                 pass
+        else:
+            self.overrun = False
         self.frames.put_nowait((CLOCK(), data))
 
     def file(self):
@@ -196,11 +205,18 @@ class Endpoint:
         self.lead = deque(maxlen=8)
         self.active = None
         self.counter = self.quiet = self.length = 0
+        self.noise_floor = 0.0
+        self.pauses = deque(maxlen=12)
 
     def feed(self, stamp, frame):
         values = np.frombuffer(frame, "<i2").astype(np.float32)
         rms = math.sqrt(np.mean(values * values))
-        voice = self.detector.is_speech(frame, RATE) and rms >= self.s.sensitivity
+        detected = self.detector.is_speech(frame, RATE)
+        if not detected and not self.active:
+            self.noise_floor = self.noise_floor * 0.97 + min(rms, 500) * 0.03
+        voice = detected and rms >= max(
+            self.s.sensitivity, min(self.s.sensitivity * 2, self.noise_floor * 1.35)
+        )
         if not self.active:
             self.lead.append((stamp, frame))
             if not voice:
@@ -213,11 +229,16 @@ class Endpoint:
         else:
             chunk = [frame]
         self.length += len(chunk)
+        if voice and self.quiet >= 60:
+            self.pauses.append(self.quiet)
         self.quiet = 0 if voice else self.quiet + FRAME_MS
         if voice:
             self.active.last_voice = stamp
         turn = self.active
-        end = self.quiet >= self.s.endpoint or self.length >= 1250
+        endpoint = self.s.endpoint
+        if self.pauses:
+            endpoint = max(endpoint, min(endpoint + 180, max(self.pauses) + 80))
+        end = self.quiet >= endpoint or self.length >= 1250
         if end:
             turn.endpoint = stamp
             self.active = None

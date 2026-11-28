@@ -56,7 +56,6 @@ PROFILE_FIELDS = (
     "endpoint",
     "cloud_audio",
     "cloud_text",
-    "general_answers",
     "subject",
     "system_prompt",
     "input_language",
@@ -102,7 +101,6 @@ class Settings:
     profile: str = "balanced"
     performance: str = "balanced"
     cloud_text: bool = False
-    general_answers: bool = False
     cloud_audio: bool = False
     model: str = "gpt-5.4-mini"
     fallback: str = "gpt-5.4"
@@ -129,12 +127,17 @@ class Settings:
     shadow: bool = True
     on_top: bool = True
     layout: str = "compact"
+    show_sources: bool = True
     geometry: list = field(default_factory=list)
     retention: int = 14
     session_limit: float = 1.0
     daily_limit: float = 5.0
     monthly_limit: float = 10.0
     shortcuts: dict = field(default_factory=lambda: BINDINGS.copy())
+
+    @property
+    def save_history(self):
+        return self.retention > 0
 
     @classmethod
     def load(cls):

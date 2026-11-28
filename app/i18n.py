@@ -11,8 +11,20 @@ Overlay|Оверлей|Оверлей
 Performance and costs|Метрики и расходы|Метрики та витрати
 Shortcuts|Клавиши|Клавіші
 Exam profiles|Профили экзаменов|Профілі іспитів
-Allow general AI answers when materials are insufficient|Разрешить ответы из общих знаний ИИ, если материалов недостаточно|Дозволити відповіді із загальних знань ШІ, якщо матеріалів недостатньо
-No supporting material in this profile.|В этом профиле нет материалов, подтверждающих ответ.|У цьому профілі немає матеріалів, що підтверджують відповідь.
+Show answer source|Показывать источник ответа|Показувати джерело відповіді
+Return to latest|К последнему ответу|До останньої відповіді
+Save conversation between sessions|Сохранять переписку между запусками|Зберігати розмову між запусками
+Reconnecting audio input|Восстановление аудиовхода|Відновлення аудіовходу
+Audio backlog full. One utterance could not be transcribed.|Буфер распознавания заполнен. Одна реплика пропущена.|Буфер розпізнавання заповнено. Одну репліку пропущено.
+Copy|Копировать|Копіювати
+Local Database|Локальная база|Локальна база
+Study Materials|Учебные материалы|Навчальні матеріали
+AI Knowledge|Знания ИИ|Знання ШІ
+Web Search|Поиск в интернете|Пошук в інтернеті
+Cloud answers are disabled in Models and API.|Облачные ответы выключены в разделе «Модели и API».|Хмарні відповіді вимкнено в розділі «Моделі та API».
+Offline mode is active. Online verification is unavailable.|Включён автономный режим. Облачная генерация и проверка недоступны.|Увімкнено автономний режим. Хмарна генерація та перевірка недоступні.
+Could not reach the AI service. Check your connection.|Не удалось связаться с ИИ. Проверьте интернет-соединение.|Не вдалося зв’язатися з ШІ. Перевірте інтернет-з’єднання.
+The AI service returned no answer.|Сервис ИИ не вернул ответ.|Сервіс ШІ не повернув відповіді.
 Create profile|Создать профиль|Створити профіль
 Duplicate profile|Создать копию|Створити копію
 Delete profile|Удалить профиль|Видалити профіль
@@ -64,7 +76,6 @@ Enabled|Включён|Увімкнено
 Reference|Страница|Сторінка
 Time (UTC)|Время (UTC)|Час (UTC)
 Clear history|Очистить историю|Очистити історію
-Retention in days (0 disables history)|Хранить дней (0 отключает историю)|Зберігати днів (0 вимикає історію)
 Delete selected data?|Удалить выбранные данные?|Видалити вибрані дані?
 Interface language|Язык интерфейса|Мова інтерфейсу
 Speech recognition|Язык распознавания|Мова розпізнавання
@@ -173,9 +184,16 @@ technical|Технический|Технічний
 """.strip()
 WORDS = {line.split("|")[0]: line.split("|") for line in CATALOG.splitlines()}
 STATUS = {
+    "speech_buffer_full": "Audio backlog full. One utterance could not be transcribed.",
+    "capture_recovery": "Reconnecting audio input",
     "missing_model": "Offline model missing. Open Audio and language to download it.",
     "no_key": "Enter a key and enable cloud processing first.",
     "no_local_answer": "No local answer",
+    "text_disabled": "Cloud answers are disabled in Models and API.",
+    "offline_answer": "Offline mode is active. Online verification is unavailable.",
+    "connection_failed": "Could not reach the AI service. Check your connection.",
+    "empty_response": "The AI service returned no answer.",
+    "generation_failed": "The AI service returned no answer.",
     "budget_limit": "Spending limit reached. Local answers are available.",
     "cloud_ready": "Cloud speech connected",
     "capture_ready": "Audio device connected",
@@ -183,11 +201,12 @@ STATUS = {
     "stream_interrupted": "Answer stream interrupted",
 }
 SOURCES = {
-    "dictionary": "Dictionary",
-    "prepared": "Prepared",
-    "grounded": "Study materials + AI",
-    "general": "General AI",
-    "excerpt": "Source excerpt",
+    "dictionary": "Local Database",
+    "prepared": "Local Database",
+    "grounded": "Study Materials",
+    "general": "AI Knowledge",
+    "web": "Web Search",
+    "excerpt": "Study Materials",
 }
 
 

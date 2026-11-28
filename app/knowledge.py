@@ -56,6 +56,12 @@ class Library:
         self.db = sqlite3.connect(path, check_same_thread=False, timeout=10)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if "details" not in {
+            r[1] for r in self.db.execute("PRAGMA table_info(history)")
+        }:
+            self.db.execute(
+                "ALTER TABLE history ADD COLUMN details TEXT NOT NULL DEFAULT '{}'"
+            )
         if self.db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Knowledge database failed SQLite integrity check")
         self.encoder = None
@@ -151,6 +157,7 @@ class Library:
 
     def refresh(self):
         with self.lock:
+            self.revision = getattr(self, "revision", 0) + 1
             terms, answers = {}, {}
             options = defaultdict(list)
             order = (
@@ -173,6 +180,11 @@ class Library:
                 "SELECT c.id,c.vector FROM chunks c JOIN docs d ON d.id=c.doc WHERE d.enabled AND c.vector IS NOT NULL"
             )
             self.vector_ids = [v["id"] for v in vectors]
+            self.has_passages = bool(vectors) or bool(
+                self.db.execute(
+                    "SELECT 1 FROM chunks c JOIN docs d ON d.id=c.doc WHERE d.enabled LIMIT 1"
+                ).fetchone()
+            )
             self.matrix = (
                 np.stack([np.frombuffer(v["vector"], np.float32) for v in vectors])
                 if vectors
@@ -247,7 +259,7 @@ class Library:
                     return term["definition"], "prepared", term["name"]
         return None
 
-    def related_answer(self, question, intent, settings):
+    def related_answer(self, question, intent, settings, vector=None):
         """Accept only strong paraphrases. Retrieved passages can still inform other questions."""
         if intent.kind in ("followup", "translation") or "+" in intent.target:
             return None
@@ -255,7 +267,9 @@ class Library:
             encoder, rows, matrix = self.encoder, self.qa_rows, self.qa_matrix
             if not encoder or matrix is None or not rows:
                 return None
-        scores = matrix @ encoder.vectors([question], query=True)[0]
+        if vector is None:
+            vector = encoder.vectors([question], query=True)[0]
+        scores = matrix @ vector
         candidates = []
         # Numbers, negation, directional words and units must survive paraphrasing.
         protected = r"\b(?:\d+(?:[.,]\d+)?|not|never|no|не|без|left|right|east|west|north|south|port side|starboard|safety|security|metres?|meters?|feet|knots?|increase|decrease|before|after|without)\b"
@@ -292,37 +306,77 @@ class Library:
                 return r["a"], "prepared", (r["name"] + " " + r["ref"]).strip()
         return None
 
-    def search(self, question, limit=3, semantic=True):
+    def retrieve(self, question, intent, settings, search):
+        """Share one query embedding between prepared answers and passages."""
+        with self.model_lock:
+            vector = None
+            if (
+                self.encoder
+                and self.qa_matrix is not None
+                and intent.kind not in ("followup", "translation")
+                and "+" not in intent.target
+            ):
+                vector = self.encoder.vectors([question], query=True)[0]
+                hit = self.related_answer(question, intent, settings, vector)
+                if hit:
+                    return hit, []
+            passages = (
+                self.search(
+                    search, vector=vector if search == question else None, reliable=True
+                )
+                if self.has_passages
+                else []
+            )
+            return None, passages
+
+    def search(self, question, limit=3, semantic=True, vector=None, reliable=False):
         with self.lock:
-            if not self.db.execute("SELECT 1 FROM chunks LIMIT 1").fetchone():
+            if not self.has_passages:
                 return []
             canonical = self.canonical(question)
             stop = set(
-                "what is are a an the of in how does do to by with on from at for as and can it this that не на в по из для про у до від та и как что такое що як таке explain describe".split()
+                "what is are a an the of in how does do to by with on from at for as and can it this that what which difference between explain describe please не на в по из для про у до від та и как что такое що як таке между між чим чем поясни объясни".split()
             )
             words = set((canonical + " " + norm(question)).split()) - stop
             ids = []
             if words:
                 query = " OR ".join('"' + w + '"' for w in sorted(words)[:40])
-                ids = [
-                    r["id"]
-                    for r in self.rows(
-                        """SELECT c.id FROM idx JOIN chunks c ON idx.rowid=c.id
+                lexical = self.rows(
+                    """SELECT c.id,c.text FROM idx JOIN chunks c ON idx.rowid=c.id
                     JOIN docs d ON d.id=c.doc WHERE idx MATCH ? AND d.enabled ORDER BY bm25(idx) LIMIT 10""",
-                        (query,),
-                    )
-                ]
+                    (query,),
+                )
+                # A single generic word in a multi-topic question is weak evidence.
+                topics = set(canonical.split()) - stop
+                required = 1 if len(topics) <= 1 else max(2, (len(topics) + 1) // 2)
+                translated = topics - set(norm(question).split())
+                for row in lexical:
+                    matched = topics.intersection(self.canonical(row["text"]).split())
+                    if len(matched) >= required or matched.intersection(translated):
+                        ids.append(row["id"])
             encoder, matrix, vector_ids = self.encoder, self.matrix, self.vector_ids
         ranks = defaultdict(float)
         for i, idx in enumerate(ids):
             ranks[idx] += 1 / (8 + i)
         if semantic and encoder and matrix is not None:
-            vec = encoder.vectors([question], query=True)[0]
-            scores = matrix @ vec
-            for i, pos in enumerate(np.argsort(scores)[-8:][::-1]):
-                if scores[pos] >= max(
-                    self.passage_threshold, float(scores.max()) - 0.032
+            if vector is None:
+                vector = encoder.vectors([question], query=True)[0]
+            scores = matrix @ vector
+            order = np.argsort(scores)[-8:][::-1]
+            cutoff = max(self.passage_threshold, float(scores[order[0]]) - 0.032)
+            clear_leader = (
+                len(order) > 1 and scores[order[0]] - scores[order[1]] >= 0.045
+            )
+            for i, pos in enumerate(order):
+                minimum = cutoff
+                if (
+                    reliable
+                    and vector_ids[pos] not in ids
+                    and not (i == 0 and clear_leader)
                 ):
+                    # E5 can give weakly related topics similar absolute scores.
+                    minimum = max(cutoff, min(0.82, self.passage_threshold + 0.06))
+                if scores[pos] >= minimum:
                     ranks[vector_ids[pos]] += 1 / (8 + i)
         found = []
         for idx in sorted(ranks, key=ranks.get, reverse=True)[:limit]:
@@ -432,7 +486,10 @@ class Library:
                 "INSERT INTO qa(doc,q,a,lang,ref) VALUES(?,?,?,?,?)",
                 (doc, q, a, lang, ref),
             )
-        self.embed_questions()
+        if self.encoder is None:
+            self.preload()
+        else:
+            self.embed_questions()
 
     def save_term(self, values, key=None, doc=2):
         if (
@@ -461,7 +518,32 @@ class Library:
                     "INSERT INTO history(q,a,source,lang) VALUES(?,?,?,?)",
                     (q, a, source, lang),
                 )
-            self.prune(days)
+
+    def begin_turn(self, key, question, lang, revised=False):
+        with self.lock, self.db:
+            sql = (
+                "INSERT INTO history(id,q,a,source,lang,details) VALUES(?,?,'','',?,?)"
+            )
+            if revised:
+                sql += " ON CONFLICT(id) DO UPDATE SET q=excluded.q,a='',source='',lang=excluded.lang,details=excluded.details"
+            self.db.execute(
+                sql, (key, question, lang, '{"notice":"stream_interrupted"}')
+            )
+
+    def retract_turn(self, key):
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM history WHERE id=?", (key,))
+
+    def update_turn(self, key, answer, source, details):
+        with self.lock, self.db:
+            self.db.execute(
+                "UPDATE history SET a=?,source=?,details=? WHERE id=?",
+                (answer, source, json.dumps(details, ensure_ascii=False), key),
+            )
+
+    def clear_history(self):
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM history")
 
     def prune(self, days):
         with self.lock, self.db:

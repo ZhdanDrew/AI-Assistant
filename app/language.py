@@ -55,6 +55,8 @@ class Intent:
 
 def parse(text, settings, previous_target=None):
     t = norm(text)
+    # Recognizers may omit punctuation after spoken commands and discourse markers.
+    command = re.sub(r"^(?:(?:okay|ok|now|so|так|итак|добре|отже) )+", "", t)
     lang = language(t)
     explicit = next(
         (code for code, pat in TARGET.items() if re.search(r"\b" + pat + r"\b", t)),
@@ -124,7 +126,11 @@ def parse(text, settings, previous_target=None):
                 r"\b(?:не так ли|чи не так|isn t it|doesn t it|does it|is it|aren t they|right)$",
                 t,
             )
-            or re.match(ASK, t)
+            or re.match(ASK, command)
+            or re.match(
+                r"^(?:summarize|summarise|calculate|solve|derive|evaluate|prove|distinguish|discuss|outline|перечисл\w*|вычисл\w*|реши\w*|классифицируй|обчисл\w*|розв.яж\w*|переліч\w*|узагальн\w*|підсумуй|доведи)\b",
+                command,
+            )
             or translating
             or follow
             or re.match(r"^(?:please|пожалуйста|будь ласка) ", t)

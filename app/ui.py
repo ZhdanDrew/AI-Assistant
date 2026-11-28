@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMainWindow,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -30,6 +31,7 @@ from .profiles import Profiles
 from .profile_ui import ProfilePages
 from .library_ui import LibraryView
 from .overlay import Overlay
+from .conversation import ConversationView, Message, Transcript
 from .settings_ui import SettingsPages
 
 PAGES = [
@@ -83,26 +85,32 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         self.profile_busy = False
         self.s = self.profiles.settings(self.profile_key, base)
         self.kb = self.profiles.open(self.profile_key, self.s)
-        self.kb.prune(self.s.retention)
         self.ledger = Ledger(home() / "usage.sqlite")
         self.bus = Bus()
         self.bus.event.connect(self.event_in, Qt.QueuedConnection)
         self.engine = Engine(self.s, self.kb, self.ledger, self.bus.event.emit)
-        self.overlay = Overlay(self.s)
-        self.overlay.answer.painted.connect(self.did_paint)
+        self.transcript = Transcript()
+        self.session_messages = {}
+        self.transcript.load(self.kb.rows("SELECT * FROM history ORDER BY id"))
+        self.overlay = Overlay(self.s, self.transcript)
+        self.overlay.chat.delegate.painted.connect(self.did_paint)
         self.setWindowTitle("Instant Interview AI")
         self.resize(1050, 720)
         self.setMinimumSize(800, 550)
         self.setStyleSheet(STYLE)
         self.current_gen = 0
+        self.speech_gen = None
+        self.answer_gen = None
         self.listening = False
         self.question = self.answer = self.partial = self.source = self.detected = (
             self.ref
         ) = ""
         self.level = 0
+        self.citations = set()
         self.history_index = -1
         self.since = 0.0
         self.last_latency = None
+        self.sync_latest()
         self.page = ""
         self.devices = []
         self.hardware = "…"
@@ -238,6 +246,7 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
             )
         )
         row.addWidget(self.button("Play a test WAV", self.wav))
+        row.addWidget(self.button("Clear history", self.clear_conversation))
         row.addStretch()
         box.addLayout(row)
         box.addWidget(
@@ -251,19 +260,9 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         self.meter.setToolTip(self.t("Audio level"))
         box.addWidget(self.meter)
         box.addSpacing(5)
-        box.addWidget(self.label("Current question", True))
-        self.q_display = self.label(self.question or self.partial or "—")
-        box.addWidget(self.q_display)
-        self.a_display = self.label(self.answer or "…")
-        self.a_display.setObjectName("reply")
-        self.a_display.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.a_display.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        sc = QScrollArea()
-        sc.setWidgetResizable(True)
-        sc.setWidget(self.a_display)
-        box.addWidget(sc, 1)
-        self.source_display = self.label(self.source_text(), True)
-        box.addWidget(self.source_display)
+        self.chat = ConversationView(self.transcript, self.s)
+        self.chat.delegate.painted.connect(self.did_paint)
+        box.addWidget(self.chat, 1)
         self.setting(box, "Answer mode", "mode", list(MODES))
         row = QHBoxLayout()
         self.manual = QLineEdit()
@@ -275,6 +274,8 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         box.addLayout(row)
 
     def changed(self, attr, value):
+        if attr == "save_history":
+            attr, value = "retention", int(value)
         if value == getattr(self.s, attr):
             return
         setattr(self.s, attr, value)
@@ -291,10 +292,8 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
                 "economy": 340,
                 "offline": 280,
             }[value]
-        if attr == "retention":
-            self.kb.prune(value)
-        if attr in {"cloud_text", "performance", "general_answers"}:
-            self.engine.call(self.engine.clear)
+        if attr in {"cloud_text", "performance"}:
+            self.engine.call(self.engine.interrupt)
         if self.listening and attr in {
             "device",
             "secondary",
@@ -324,6 +323,8 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         elif attr in {"profile", "performance"}:
             QTimer.singleShot(0, lambda: self.render(self.nav.currentRow()))
         self.overlay.config()
+        if self.page == "Practice":
+            self.chat.restyle(self.s)
         self.overlay.activity(self.listening, self.level)
 
     async def restart_audio(self):
@@ -340,7 +341,7 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         if act == "listen":
             self.listen()
         elif act == "clear":
-            self.engine.call(self.engine.clear)
+            self.clear_conversation()
         elif act == "submit":
             self.manual_submit()
         elif act in ("short", "detail") and self.question:
@@ -385,13 +386,47 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
         if text:
             self.engine.call(self.engine.submit, text)
 
-    def recall(self, row):
-        def show():
-            gen = self.engine.invalidate()
-            self.bus.event.emit("question", (gen, row["q"], row["lang"]))
-            self.bus.event.emit("delta", (gen, row["a"], row["source"], ""))
+    def clear_conversation(self):
+        if (
+            self.transcript.entries
+            and QMessageBox.question(
+                self, self.t("Clear history"), self.t("Delete selected data?")
+            )
+            == QMessageBox.Yes
+        ):
+            self.engine.call(self.engine.clear)
 
-        self.engine.call(show)
+    def recall(self, row):
+        key = row["id"]
+        position = self.transcript.row(key)
+        if position < len(self.transcript.entries):
+            index = self.transcript.index(position)
+            self.overlay.chat.list.scrollTo(index)
+            if self.page == "Practice":
+                self.chat.list.scrollTo(index)
+
+    def sync_latest(self):
+        if not self.transcript.entries:
+            self.answer_gen = self.last_latency = None
+            self.question = self.answer = self.source = self.ref = self.detected = ""
+            self.since = 0
+            self.citations = set()
+            return
+        m = self.transcript.entries[-1]
+        if self.answer_gen != m.response:
+            self.last_latency = None
+        self.answer_gen, self.question, self.detected, self.since = (
+            m.response,
+            m.question,
+            m.language,
+            m.since,
+        )
+        self.answer, self.source, self.ref, self.citations = (
+            m.answer,
+            m.source,
+            m.ref,
+            m.citations,
+        )
 
     def toggle_overlay(self):
         self.overlay.setVisible(not self.overlay.isVisible())
@@ -415,8 +450,10 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
             s
             for s in [
                 self.detected.upper(),
-                self.t(SOURCES.get(self.source, self.source)),
-                self.ref,
+                self.t(SOURCES.get(self.source, self.source))
+                if self.s.show_sources
+                else "",
+                self.ref if self.s.show_sources else "",
                 f"{self.last_latency:.0f} ms" if self.last_latency is not None else "",
             ]
             if s
@@ -424,9 +461,8 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
 
     def did_paint(self, gen, at):
         self.engine.call(self.engine.painted, gen, at)
-        if gen == self.current_gen and self.since:
+        if gen == self.answer_gen and self.since:
             self.last_latency = (at - self.since) * 1000
-            self.overlay.footer.setText(self.source_text())
 
     def work(self, fn, *args):
         async def run():
@@ -455,6 +491,14 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
     def event_in(self, kind, v):
         if kind == "profile_active":
             self.profile_key, self.s, self.kb = v
+            self.transcript.load(self.kb.rows("SELECT * FROM history ORDER BY id"))
+            for m in self.session_messages.get(self.profile_key, {}).values():
+                if (
+                    self.transcript.row(m.key) == len(self.transcript.entries)
+                    or self.transcript.entries[self.transcript.row(m.key)].key != m.key
+                ):
+                    self.transcript.add(m)
+            self.sync_latest()
             self.overlay.s = self.s
             self.history_index = -1
             self.latest_metrics = {}
@@ -471,7 +515,8 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
                 QTimer.singleShot(0, self.close)
             return
         if kind == "listening_turn":
-            self.current_gen = v
+            self.speech_gen = v
+            self.current_gen = max(self.current_gen, v)
             self.partial = ""
             self.overlay.partial.clear()
             return
@@ -481,40 +526,65 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
             self.question = self.partial = self.answer = self.source = self.detected = (
                 self.ref
             ) = ""
+            self.since = 0
             self.last_latency = None
-            self.since = 0.0
-            self.overlay.reset()
-        elif kind in ("question", "delta", "transcript", "answer_done", "excerpt"):
-            if v[0] != self.current_gen:
-                return
-            if kind == "question":
-                self.question, self.detected = v[1:3]
-                self.overlay.question.setText(self.question)
-                self.since = v[3] if len(v) > 3 else perf_counter()
-            elif kind == "transcript":
+            self.citations = set()
+            self.transcript.load([])
+            self.overlay.partial.clear()
+            return
+        if kind == "transcript":
+            if v[0] == self.speech_gen:
                 self.partial = v[1]
                 self.overlay.partial.setText(v[1])
-            elif kind == "delta":
-                first = not self.answer
-                self.answer_gen = v[0]
-                self.answer += v[1]
-                self.source, self.ref = v[2:]
-                self.overlay.display(v[0], self.answer, first)
-                self.overlay.footer.setText(self.source_text())
+            return
+        if kind == "retract":
+            self.transcript.retract(v[1])
+            self.session_messages.get(self.profile_key, {}).pop(v[1], None)
+            self.sync_latest()
+            return
+        if kind == "question":
+            gen, question, lang, since, key = v
+            m = Message(gen, key, question, lang, since)
+            self.transcript.add(m)
+            if not self.s.retention:
+                self.session_messages.setdefault(self.profile_key, {})[key] = m
+            self.current_gen = max(self.current_gen, gen)
+            self.overlay.partial.clear()
+        if kind in (
+            "question",
+            "delta",
+            "excerpt",
+            "web",
+            "unavailable",
+            "answer_done",
+        ):
+            m = self.transcript.by_response.get(v[0])
+            if not m:
+                return
+            if kind == "delta":
+                m.answer += v[1]
+                m.source, m.ref = v[2:]
+            elif kind == "web":
+                m.source, m.ref = "web", ""
+                m.cite(v[1], v[2])
             elif kind == "excerpt":
                 p = v[1]
-                self.source, self.ref = "excerpt", p["name"] + " " + p["ref"]
-                self.answer = self.t("Source excerpt") + "\n" + p["text"]
-                self.overlay.display(v[0], self.answer, False)
-                self.overlay.footer.setText(self.source_text())
+                m.source, m.ref = "excerpt", (p["name"] + " " + p["ref"]).strip()
+                m.answer = p["text"]
+            elif kind == "unavailable":
+                m.notice = v[1]
+                self.status(v[1])
+            if m is self.transcript.entries[-1]:
+                self.sync_latest()
+            if kind not in ("question", "answer_done"):
+                self.transcript.updated(m)
+            return
         elif kind == "status":
             self.status(v)
+            self.overlay.connection(v)
             return
-        elif kind == "unavailable":
-            if v[0] == self.current_gen:
-                self.status(v[1])
-                self.overlay.notice.setText(self.t(v[1]))
-                self.overlay.notice.show()
+        elif kind == "history_cleared":
+            self.session_messages.pop(self.profile_key, None)
             return
         elif kind == "listening":
             self.listening = v
@@ -564,10 +634,6 @@ class Window(ProfilePages, SettingsPages, QMainWindow):
             self.warned = near
             self.refresh_metrics()
             return
-        if self.page == "Practice":
-            self.q_display.setText(self.question or self.partial or "—")
-            self.a_display.setText(self.answer or "…")
-            self.source_display.setText(self.source_text())
 
     def closeEvent(self, event):
         if self.profile_busy:

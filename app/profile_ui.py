@@ -62,6 +62,7 @@ class ProfilePages:
 
         async def run():
             if duplicate:
+                await self.engine.flush_history()
                 key = await asyncio.to_thread(
                     self.profiles.duplicate, self.s, self.kb, name
                 )
@@ -111,6 +112,7 @@ class ProfilePages:
 
         async def run():
             if export:
+                await self.engine.flush_history()
                 await asyncio.to_thread(self.profiles.export, self.s, self.kb, path)
             else:
                 key = await asyncio.to_thread(self.profiles.import_file, path)
@@ -161,11 +163,6 @@ class ProfilePages:
             ("Terminology", "complexity", ["basic", "standard", "technical"]),
             ("Passage similarity threshold", "passage_threshold", (0.0, 1.0)),
             ("Prepared answer similarity threshold", "qa_threshold", (0.0, 1.0)),
-            (
-                "Allow general AI answers when materials are insufficient",
-                "general_answers",
-                bool,
-            ),
         ]:
             self.setting(box, label, attr, choices)
         box.addWidget(self.button("Models and API", lambda: self.nav.setCurrentRow(6)))
