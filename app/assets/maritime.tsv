@@ -1,0 +1,48 @@
+en	ru	uk	definition	aliases	example
+watchkeeping	несение вахты	несення вахти	Watchkeeping is the duty of monitoring the ship and its surroundings during an assigned watch.	watch keeping|вахта|вахту|вахти	The officer is responsible for safe watchkeeping.
+lifeboat	спасательная шлюпка	рятувальна шлюпка	A lifeboat is a survival craft used to evacuate people from a ship.	life boat|спасательную шлюпку|рятувальну шлюпку	The crew inspected the lifeboat before the drill.
+lifejacket	спасательный жилет	рятувальний жилет	A lifejacket keeps a person afloat and helps keep the airway above water.	life jacket|спасжилет	The lifejacket has a whistle and a light.
+muster station	место сбора по тревоге	місце збору за тривогою	A muster station is the designated place where people assemble in an emergency.	assembly station	We met at our assigned muster station.
+abandon ship	покинуть судно	покинути судно	To abandon ship means to leave a vessel in an emergency.	оставить судно	The master gave the order to abandon ship.
+port side	левый борт	лівий борт	Port is the left side of a vessel when facing the bow.	port|левого борта|лівого борту	The pilot boarded on the port side.
+starboard	правый борт	правий борт	Starboard is the right side of a vessel when facing the bow.	starboard side|правого борта|правого борту	The buoy was on our starboard side.
+heading	курс судна по носу	напрямок носа судна	Heading is the direction in which the bow points at a given moment.	направление носа судна|істинний курс судна	The heading was 090 degrees.
+course	курс	курс	Course is the intended direction of travel.	заданный курс|заданий курс	We plotted a course to the waypoint.
+bearing	пеленг	пеленг	A bearing is the direction of an object from an observer, measured from a reference direction.		The navigator took a compass bearing.
+bow	нос судна	ніс судна	The bow is the forward end of a vessel.	нос корабля	The bow turned into the wind.
+stern	корма	корма	The stern is the after end of a vessel.		The tug approached the stern.
+draught	осадка	осадка	Draught is the vertical distance from the waterline to the bottom of the keel.	draft	The pilot asked for our present draught.
+freeboard	надводный борт	надводний борт	Freeboard is the vertical distance from the waterline to the relevant deck line at the ship's side.	высота надводного борта	The vessel has a low freeboard.
+bulkhead	переборка	перебірка	A bulkhead is an upright partition that divides spaces inside a ship.	перегородка	The watertight bulkhead separates two compartments.
+hatch cover	люковое закрытие	люкове закриття	A hatch cover closes a cargo hatch and protects the hold.	люковая крышка	The hatch cover was inspected before loading.
+keel	киль	кіль	The keel is the main longitudinal structure along the bottom of a ship.		The surveyor inspected the keel.
+bridge	ходовой мостик	ходовий місток	The bridge is the part of a ship from which it is navigated and controlled.	мостик|місток	The officer returned to the bridge.
+lookout	наблюдатель	спостерігач	A lookout observes and listens for vessels, hazards and signals.	look out	The lookout reported a light ahead.
+pilot ladder	лоцманский трап	лоцманський трап	A pilot ladder is a specially constructed ladder for transferring a pilot to or from a vessel.		The crew checked the pilot ladder.
+mooring line	швартовный конец	швартовний кінець	A mooring line secures a vessel to a berth or another mooring point.	швартов|швартовний трос	The mooring line was under tension.
+anchor	якорь	якір	An anchor holds a vessel by engaging the seabed.		The anchor was clear of the water.
+windlass	брашпиль	брашпиль	A windlass is machinery used to handle the anchor cable.	anchor windlass	The crew tested the windlass.
+gangway	сходня	сходня	A gangway provides a passage between a ship and the shore or another vessel.	сходни	Visitors boarded by the gangway.
+ballast water	балластная вода	баластна вода	Ballast water is carried in tanks to control a ship's stability, trim and draught.	балластные воды|баластні води	The vessel took on ballast water.
+cargo hold	грузовой трюм	вантажний трюм	A cargo hold is an enclosed space used to carry cargo.	трюм	The cargo hold was clean and dry.
+stowage plan	грузовой план	вантажний план	A stowage plan shows where cargo is placed on board.	cargo plan	The chief officer reviewed the stowage plan.
+risk assessment	оценка риска	оцінка ризику	A risk assessment identifies hazards, evaluates their likelihood and consequences, and selects measures to reduce the risk.	оценка рисков|оцінювання ризиків	The team completed a risk assessment before the job.
+collision avoidance	предупреждение столкновений	запобігання зіткненням	Collision avoidance means taking timely action to prevent vessels from colliding.	предотвращение столкновений	The bridge team discussed collision avoidance.
+safety	безопасность эксплуатации	безпека експлуатації	Safety concerns protection from accidents and unintended harm.	безопасность труда|безпека праці	The crew discussed safety during the briefing.
+security	охрана	охорона	Security concerns protection against deliberate threats and unauthorized access.	морская охрана	The officer checked the ship security plan.
+SOLAS	СОЛАС	СОЛАС	International Convention for the Safety of Life at Sea.	солас|солаc	SOLAS covers many aspects of ship safety.
+MARPOL	МАРПОЛ	МАРПОЛ	International Convention for the Prevention of Pollution from Ships.	марпол	MARPOL addresses pollution from ships.
+COLREGs	МППСС	МПЗЗС	International Regulations for Preventing Collisions at Sea.	colregs|колрегс	The officer studied the COLREGs.
+STCW	ПДНВ	ПДНВ	International Convention on Standards of Training, Certification and Watchkeeping for Seafarers.	эс ти си дабл ю	The course covers STCW competencies.
+ISM Code	МКУБ	МКУБ	International Safety Management Code.	ism|исм код	The company follows the ISM Code.
+ISPS Code	Кодекс ОСПС	Кодекс ОСПЗ	International Ship and Port Facility Security Code.	isps	The ISPS Code concerns maritime security.
+SMCP	стандартные фразы ИМО	стандартні фрази ІМО	Standard Marine Communication Phrases.	imo smcp	SMCP helps crews communicate clearly.
+VHF	УКВ	УКХ	Very high frequency.	very high frequency	The officer used the VHF radio.
+AIS	АИС	АІС	Automatic Identification System.	automatic identification system	AIS provides information about nearby vessels.
+EPIRB	аварийный радиобуй	аварійний радіобуй	Emergency Position-Indicating Radio Beacon.	аварийный радиомаяк	The EPIRB transmits a distress alert.
+visibility	видимость	видимість	Visibility describes how far a person can see under the prevailing conditions.		The visibility decreased in fog.
+swell	зыбь	брижі	Swell consists of waves that have travelled away from the area where they were generated.	мертва хвиля	A long swell came from the west.
+leeway	ветровой дрейф	вітровий дрейф	Leeway is sideways movement caused by the wind.	дрейф от ветра	The navigator allowed for leeway.
+man overboard	человек за бортом	людина за бортом	Man overboard means that a person has fallen from the vessel into the water.	person overboard|mob	The crew held a man overboard drill.
+fire drill	пожарная тревога учебная	навчальна пожежна тривога	A fire drill is a practice exercise for responding to a fire.	учебная пожарная тревога	The crew held a fire drill in port.
+distress call	вызов бедствия	виклик лиха	A distress call indicates that a vessel or person is in grave and imminent danger and requires immediate assistance.	сигнал бедствия	The radio operator received a distress call.

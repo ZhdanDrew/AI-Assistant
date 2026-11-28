@@ -1,0 +1,149 @@
+{
+  "hardware": "AMD Ryzen 9 5900HX with Radeon Graphics · 16 threads\nRAM 31.4 GiB\nNVIDIA GeForce RTX 3080 Laptop GPU, 8192 MiB, 16 %",
+  "qt_platform": "offscreen",
+  "stt": "small",
+  "accelerator": "cpu",
+  "preload_seconds": 1.73,
+  "dataset_groups": {
+    "en": 40,
+    "ru": 30,
+    "uk": 30,
+    "mixed": 30,
+    "translation": 20
+  },
+  "text": {
+    "n": 150,
+    "question_detected": 150,
+    "target_correct": 150,
+    "translation_correct_of_20": 20,
+    "local_hits": 54,
+    "parse_and_lookup_ms": [
+      0.03,
+      0.054,
+      0.501
+    ]
+  },
+  "semantic": {
+    "index_seconds": 0.008,
+    "query_ms": [
+      3.21,
+      3.765,
+      3.824
+    ],
+    "queries": 15
+  },
+  "audio": [
+    {
+      "id": "en_clear",
+      "reference": "What is a lifeboat?",
+      "transcript": "What's in a lifeboat?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-us",
+      "speed_wpm": 150,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 2
+    },
+    {
+      "id": "en_fast",
+      "reference": "What is a risk assessment?",
+      "transcript": "What is a risk assessment?",
+      "answer": "A risk assessment identifies hazards, evaluates their likelihood and consequences, and selects measures to reduce the risk.",
+      "correct_answer": true,
+      "detected_language": "en",
+      "voice": "en-gb-x-rp",
+      "speed_wpm": 190,
+      "noise_sd": 0,
+      "words": 5,
+      "word_errors": 0,
+      "reference_end_to_paint_ms": 4623.56,
+      "vad_end_to_paint_ms": 4638.77
+    },
+    {
+      "id": "en_noise",
+      "reference": "What is a life jacket?",
+      "transcript": "What in a life jacket?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-us",
+      "speed_wpm": 160,
+      "noise_sd": 0.008,
+      "words": 5,
+      "word_errors": 1
+    },
+    {
+      "id": "ru_clear",
+      "reference": "Что такое оценка риска?",
+      "transcript": "Stotato Yatsenka Iska",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "ru",
+      "speed_wpm": 155,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 4
+    },
+    {
+      "id": "uk_clear",
+      "reference": "Що таке рятувальний жилет?",
+      "transcript": "Что так, как я повайне жилет?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "ru",
+      "voice": "uk",
+      "speed_wpm": 150,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 5
+    },
+    {
+      "id": "ru_mixed",
+      "reference": "Что такое risk assessment?",
+      "transcript": "to tackle your risk assessment.",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "ru",
+      "speed_wpm": 145,
+      "noise_sd": 0.002,
+      "words": 4,
+      "word_errors": 3
+    },
+    {
+      "id": "uk_fast",
+      "reference": "Що таке якір?",
+      "transcript": "Стопа-ка-я-ки!",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "uk",
+      "speed_wpm": 185,
+      "noise_sd": 0,
+      "words": 3,
+      "word_errors": 4
+    },
+    {
+      "id": "en_slow",
+      "reference": "What is a cargo hold?",
+      "transcript": "What is a cargo pole?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-gb-x-rp",
+      "speed_wpm": 120,
+      "noise_sd": 0.003,
+      "words": 5,
+      "word_errors": 1
+    }
+  ],
+  "accurate_answer_paint_ms": [
+    4623.56,
+    4623.56,
+    4623.56
+  ],
+  "word_error_rate": 0.588
+}

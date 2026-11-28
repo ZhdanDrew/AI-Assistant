@@ -1,0 +1,29 @@
+[
+  {
+    "file": "en_us-question1.wav",
+    "language": "en",
+    "reference": "This seems sensible, because the Earth doesn't feel as if it's moving, does it?",
+    "original": "3529855487992513201.wav",
+    "id": "1770",
+    "split": "test",
+    "config": "en_us"
+  },
+  {
+    "file": "ru_ru-question1.wav",
+    "language": "ru",
+    "reference": "Это кажется разумной идеей, потому что мы не чувствуем, что Земля движется, не так ли?",
+    "original": "11223565230558525582.wav",
+    "id": "1770",
+    "split": "test",
+    "config": "ru_ru"
+  },
+  {
+    "file": "uk_ua-question1.wav",
+    "language": "uk",
+    "reference": "Це здається раціональним, адже ми не відчуваємо, що Земля рухається, чи не так?",
+    "original": "17806412198703550200.wav",
+    "id": "1770",
+    "split": "test",
+    "config": "uk_ua"
+  }
+]

@@ -1,0 +1,150 @@
+{"id":"en-01","group":"en","question":"What is a risk assessment?","target":"en"}
+{"id":"en-02","group":"en","question":"What is a lifeboat?","target":"en"}
+{"id":"en-03","group":"en","question":"Define freeboard.","target":"en"}
+{"id":"en-04","group":"en","question":"What are the duties of a lookout?","target":"en"}
+{"id":"en-05","group":"en","question":"How does heading differ from course?","target":"en"}
+{"id":"en-06","group":"en","question":"Explain the difference between safety and security.","target":"en"}
+{"id":"en-07","group":"en","question":"Describe the purpose of a bulkhead.","target":"en"}
+{"id":"en-08","group":"en","question":"Which end of the ship is the bow?","target":"en"}
+{"id":"en-09","group":"en","question":"Why does visibility matter on watch?","target":"en"}
+{"id":"en-10","group":"en","question":"When does the next watch begin?","target":"en"}
+{"id":"en-11","group":"en","question":"Where is the muster station on the plan?","target":"en"}
+{"id":"en-12","group":"en","question":"Who checks the pilot ladder before use?","target":"en"}
+{"id":"en-13","group":"en","question":"Give me an example of a mooring line inspection.","target":"en"}
+{"id":"en-14","group":"en","question":"What does STCW stand for?","target":"en"}
+{"id":"en-15","group":"en","question":"Expand SOLAS.","target":"en"}
+{"id":"en-16","group":"en","question":"What is the past tense of go?","target":"en"}
+{"id":"en-17","group":"en","question":"What is the plural of person?","target":"en"}
+{"id":"en-18","group":"en","question":"Correct this sentence: She have the watch.","target":"en"}
+{"id":"en-19","group":"en","question":"Use the present perfect to describe a completed drill.","target":"en"}
+{"id":"en-20","group":"en","question":"Pronounce starboard using a simple stress guide.","target":"en"}
+{"id":"en-21","group":"en","question":"Which is greater, a draught of 6 metres or 8 metres?","target":"en"}
+{"id":"en-22","group":"en","question":"Does a heading of 090 degrees mean east or west?","target":"en"}
+{"id":"en-23","group":"en","question":"How would you describe swell to a passenger?","target":"en"}
+{"id":"en-24","group":"en","question":"Tell me about the cargo hold.","target":"en"}
+{"id":"en-25","group":"en","question":"What is the difference between port and starboard?","target":"en"}
+{"id":"en-26","group":"en","question":"What does the word berth mean in a stowage plan?","target":"en"}
+{"id":"en-27","group":"en","question":"Describe the weather in the past tense.","target":"en"}
+{"id":"en-28","group":"en","question":"Which instrument provides a bearing?","target":"en"}
+{"id":"en-29","group":"en","question":"What if the second reading is lower?","target":"en"}
+{"id":"en-30","group":"en","question":"Can you explain that?","target":"en"}
+{"id":"en-31","group":"en","question":"Why?","target":"en"}
+{"id":"en-32","group":"en","question":"Give me an example.","target":"en"}
+{"id":"en-33","group":"en","question":"What about the second one?","target":"en"}
+{"id":"en-34","group":"en","question":"List two parts of a lifejacket.","target":"en"}
+{"id":"en-35","group":"en","question":"What is an anchor?","target":"en"}
+{"id":"en-36","group":"en","question":"What is a windlass?","target":"en"}
+{"id":"en-37","group":"en","question":"How do you spell watchkeeping?","target":"en"}
+{"id":"en-38","group":"en","question":"Which sentence correctly uses there are?","target":"en"}
+{"id":"en-39","group":"en","question":"Explain why freeboard and draught change when cargo is loaded.","target":"en"}
+{"id":"en-40","group":"en","question":"What is the difference between a distress alert and a routine call?","target":"en"}
+{"id":"ru-01","group":"ru","question":"Что такое оценка риска?","target":"en"}
+{"id":"ru-02","group":"ru","question":"Объясни разницу между курсом и направлением носа судна.","target":"en"}
+{"id":"ru-03","group":"ru","question":"Назови два типа спасательного оборудования.","target":"en"}
+{"id":"ru-04","group":"ru","question":"Что такое правый борт?","target":"en"}
+{"id":"ru-05","group":"ru","question":"Как описать видимость в прошедшем времени?","target":"en"}
+{"id":"ru-06","group":"ru","question":"Почему наблюдатель сообщает о новых огнях?","target":"en"}
+{"id":"ru-07","group":"ru","question":"Когда начинается следующая вахта?","target":"en"}
+{"id":"ru-08","group":"ru","question":"Где находится место сбора по тревоге?","target":"en"}
+{"id":"ru-09","group":"ru","question":"Кто отвечает за грузовой план?","target":"en"}
+{"id":"ru-10","group":"ru","question":"Опиши назначение переборки.","target":"en"}
+{"id":"ru-11","group":"ru","question":"Расскажи о швартовном конце.","target":"en"}
+{"id":"ru-12","group":"ru","question":"Расшифруй СОЛАС.","target":"en"}
+{"id":"ru-13","group":"ru","question":"Что означает сокращение МАРПОЛ?","target":"en"}
+{"id":"ru-14","group":"ru","question":"Как будет множественное число от person?","target":"en"}
+{"id":"ru-15","group":"ru","question":"Приведи пример с глаголом inspect.","target":"en"}
+{"id":"ru-16","group":"ru","question":"Составь предложение про балластную воду.","target":"en"}
+{"id":"ru-17","group":"ru","question":"Исправь ошибку в предложении про капитана.","target":"en"}
+{"id":"ru-18","group":"ru","question":"Как произносится слово draught?","target":"en"}
+{"id":"ru-19","group":"ru","question":"В чем разница между безопасностью и охраной?","target":"en"}
+{"id":"ru-20","group":"ru","question":"Какой борт находится слева, если смотреть в нос?","target":"en"}
+{"id":"ru-21","group":"ru","question":"Как изменится осадка при погрузке?","target":"en"}
+{"id":"ru-22","group":"ru","question":"Почему значения 15 метров и 50 метров различаются?","target":"en"}
+{"id":"ru-23","group":"ru","question":"А почему?","target":"en"}
+{"id":"ru-24","group":"ru","question":"А второй вариант?","target":"en"}
+{"id":"ru-25","group":"ru","question":"Объясни это на русском.","target":"ru"}
+{"id":"ru-26","group":"ru","question":"Что такое лоцманский трап?","target":"en"}
+{"id":"ru-27","group":"ru","question":"Что такое грузовой трюм?","target":"en"}
+{"id":"ru-28","group":"ru","question":"Опиши погоду во время несения вахты.","target":"en"}
+{"id":"ru-29","group":"ru","question":"Назови антоним слова increase.","target":"en"}
+{"id":"ru-30","group":"ru","question":"Расскажи, для чего нужен ходовой мостик.","target":"en"}
+{"id":"uk-01","group":"uk","question":"Що таке оцінка ризику?","target":"en"}
+{"id":"uk-02","group":"uk","question":"Поясни різницю між курсом і напрямком носа судна.","target":"en"}
+{"id":"uk-03","group":"uk","question":"Назви два види рятувального спорядження.","target":"en"}
+{"id":"uk-04","group":"uk","question":"Що таке лівий борт?","target":"en"}
+{"id":"uk-05","group":"uk","question":"Як описати видимість у минулому часі?","target":"en"}
+{"id":"uk-06","group":"uk","question":"Чому спостерігач повідомляє про нові вогні?","target":"en"}
+{"id":"uk-07","group":"uk","question":"Коли починається наступна вахта?","target":"en"}
+{"id":"uk-08","group":"uk","question":"Де розташоване місце збору за тривогою?","target":"en"}
+{"id":"uk-09","group":"uk","question":"Хто відповідає за вантажний план?","target":"en"}
+{"id":"uk-10","group":"uk","question":"Опиши призначення перебірки.","target":"en"}
+{"id":"uk-11","group":"uk","question":"Розкажи про швартовний кінець.","target":"en"}
+{"id":"uk-12","group":"uk","question":"Розшифруй СОЛАС.","target":"en"}
+{"id":"uk-13","group":"uk","question":"Що означає скорочення МАРПОЛ?","target":"en"}
+{"id":"uk-14","group":"uk","question":"Яка форма множини слова person?","target":"en"}
+{"id":"uk-15","group":"uk","question":"Наведи приклад із дієсловом inspect.","target":"en"}
+{"id":"uk-16","group":"uk","question":"Склади речення про баластну воду.","target":"en"}
+{"id":"uk-17","group":"uk","question":"Виправ помилку в реченні про капітана.","target":"en"}
+{"id":"uk-18","group":"uk","question":"Як вимовляється слово draught?","target":"en"}
+{"id":"uk-19","group":"uk","question":"Яка різниця між безпекою та охороною?","target":"en"}
+{"id":"uk-20","group":"uk","question":"Який борт праворуч, якщо дивитися на ніс судна?","target":"en"}
+{"id":"uk-21","group":"uk","question":"Як зміниться осадка під час завантаження?","target":"en"}
+{"id":"uk-22","group":"uk","question":"Чому не можна плутати 15 метрів і 50 метрів?","target":"en"}
+{"id":"uk-23","group":"uk","question":"А чому?","target":"en"}
+{"id":"uk-24","group":"uk","question":"А другий варіант?","target":"en"}
+{"id":"uk-25","group":"uk","question":"Поясни це українською.","target":"uk"}
+{"id":"uk-26","group":"uk","question":"Що таке лоцманський трап?","target":"en"}
+{"id":"uk-27","group":"uk","question":"Що таке вантажний трюм?","target":"en"}
+{"id":"uk-28","group":"uk","question":"Опиши погоду під час несення вахти.","target":"en"}
+{"id":"uk-29","group":"uk","question":"Назви антонім до слова increase.","target":"en"}
+{"id":"uk-30","group":"uk","question":"Розкажи, для чого потрібен ходовий місток.","target":"en"}
+{"id":"mixed-01","group":"mixed","question":"Расскажи, что такое risk assessment.","target":"en"}
+{"id":"mixed-02","group":"mixed","question":"Що таке collision avoidance?","target":"en"}
+{"id":"mixed-03","group":"mixed","question":"What is a рятувальний жилет?","target":"en"}
+{"id":"mixed-04","group":"mixed","question":"Что такое cargo hold?","target":"en"}
+{"id":"mixed-05","group":"mixed","question":"Як пояснити port side новому матросу?","target":"en"}
+{"id":"mixed-06","group":"mixed","question":"Explain the difference between курс and heading.","target":"en"}
+{"id":"mixed-07","group":"mixed","question":"Сравни safety и security.","target":"en"}
+{"id":"mixed-08","group":"mixed","question":"Порівняй heading і course.","target":"en"}
+{"id":"mixed-09","group":"mixed","question":"What does МППСС stand for?","target":"en"}
+{"id":"mixed-10","group":"mixed","question":"Розшифруй STCW.","target":"en"}
+{"id":"mixed-11","group":"mixed","question":"Расшифруй SOLAS.","target":"en"}
+{"id":"mixed-12","group":"mixed","question":"Что такое hatch cover?","target":"en"}
+{"id":"mixed-13","group":"mixed","question":"Що таке ballast water?","target":"en"}
+{"id":"mixed-14","group":"mixed","question":"How do you pronounce лоцманський трап in English?","target":"en"}
+{"id":"mixed-15","group":"mixed","question":"Исправь фразу The vessel are in port.","target":"en"}
+{"id":"mixed-16","group":"mixed","question":"Виправ речення They was on watch.","target":"en"}
+{"id":"mixed-17","group":"mixed","question":"What is the plural of the word для человека, person?","target":"en"}
+{"id":"mixed-18","group":"mixed","question":"Що означає VHF у радіозв’язку?","target":"en"}
+{"id":"mixed-19","group":"mixed","question":"Назови два примера bridge equipment.","target":"en"}
+{"id":"mixed-20","group":"mixed","question":"Наведи приклад з фразою abandon ship.","target":"en"}
+{"id":"mixed-21","group":"mixed","question":"When did the судно arrive at the berth?","target":"en"}
+{"id":"mixed-22","group":"mixed","question":"Что такое muster station?","target":"en"}
+{"id":"mixed-23","group":"mixed","question":"Що таке freeboard?","target":"en"}
+{"id":"mixed-24","group":"mixed","question":"Define ветровой дрейф.","target":"en"}
+{"id":"mixed-25","group":"mixed","question":"Explain the term аварійний радіобуй.","target":"en"}
+{"id":"mixed-26","group":"mixed","question":"Какая разница между bow и stern?","target":"en"}
+{"id":"mixed-27","group":"mixed","question":"Яка різниця між safety та security?","target":"en"}
+{"id":"mixed-28","group":"mixed","question":"What does оцінка ризику mean in a work permit?","target":"en"}
+{"id":"mixed-29","group":"mixed","question":"Объясни the second option на русском.","target":"ru"}
+{"id":"mixed-30","group":"mixed","question":"Поясни the second option українською.","target":"uk"}
+{"id":"translation-01","group":"translation","question":"Как переводится watchkeeping?","target":"ru","translation":"несение вахты"}
+{"id":"translation-02","group":"translation","question":"Як перекладається watchkeeping?","target":"uk","translation":"несення вахти"}
+{"id":"translation-03","group":"translation","question":"Как будет по-английски спасательная шлюпка?","target":"en","translation":"lifeboat"}
+{"id":"translation-04","group":"translation","question":"Як англійською буде рятувальний жилет?","target":"en","translation":"lifejacket"}
+{"id":"translation-05","group":"translation","question":"Как переводится abandon ship?","target":"ru","translation":"покинуть судно"}
+{"id":"translation-06","group":"translation","question":"Як перекладається muster station?","target":"uk","translation":"місце збору за тривогою"}
+{"id":"translation-07","group":"translation","question":"Translate starboard into Russian.","target":"ru","translation":"правый борт"}
+{"id":"translation-08","group":"translation","question":"Translate port side into Ukrainian.","target":"uk","translation":"лівий борт"}
+{"id":"translation-09","group":"translation","question":"Переведи слово якорь на украинский.","target":"uk","translation":"якір"}
+{"id":"translation-10","group":"translation","question":"Переклади слово якір на російську.","target":"ru","translation":"якорь"}
+{"id":"translation-11","group":"translation","question":"Translate ходовой мостик into English.","target":"en","translation":"bridge"}
+{"id":"translation-12","group":"translation","question":"Translate вантажний трюм into English.","target":"en","translation":"cargo hold"}
+{"id":"translation-13","group":"translation","question":"Переведи risk assessment на русский.","target":"ru","translation":"оценка риска"}
+{"id":"translation-14","group":"translation","question":"Переклади risk assessment українською.","target":"uk","translation":"оцінка ризику"}
+{"id":"translation-15","group":"translation","question":"Як буде англійською лоцманський трап?","target":"en","translation":"pilot ladder"}
+{"id":"translation-16","group":"translation","question":"Как будет по-английски швартовный конец?","target":"en","translation":"mooring line"}
+{"id":"translation-17","group":"translation","question":"Translate ballast water into Ukrainian.","target":"uk","translation":"баластна вода"}
+{"id":"translation-18","group":"translation","question":"Translate freeboard into Russian.","target":"ru","translation":"надводный борт"}
+{"id":"translation-19","group":"translation","question":"Переклади перебірка російською.","target":"ru","translation":"переборка"}
+{"id":"translation-20","group":"translation","question":"Переведи переборка на украинский.","target":"uk","translation":"перебірка"}

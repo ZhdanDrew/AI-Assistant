@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+models/
+.scratch/
+*.sqlite*
+.env
+*.key
+*.log
+.ruff_cache/
+*.egg-info/

@@ -1,0 +1,149 @@
+{
+  "hardware": "AMD Ryzen 9 5900HX with Radeon Graphics · 16 threads\nRAM 31.4 GiB\nNVIDIA GeForce RTX 3080 Laptop GPU, 8192 MiB, 6 %",
+  "qt_platform": "offscreen",
+  "stt": "base",
+  "accelerator": "cpu",
+  "preload_seconds": 1.16,
+  "dataset_groups": {
+    "en": 40,
+    "ru": 30,
+    "uk": 30,
+    "mixed": 30,
+    "translation": 20
+  },
+  "text": {
+    "n": 150,
+    "question_detected": 150,
+    "target_correct": 150,
+    "translation_correct_of_20": 20,
+    "local_hits": 54,
+    "parse_and_lookup_ms": [
+      0.028,
+      0.044,
+      0.487
+    ]
+  },
+  "semantic": {
+    "index_seconds": 0.008,
+    "query_ms": [
+      3.022,
+      3.58,
+      3.669
+    ],
+    "queries": 15
+  },
+  "audio": [
+    {
+      "id": "en_clear",
+      "reference": "What is a lifeboat?",
+      "transcript": "What in a lifeboat?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-us",
+      "speed_wpm": 150,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 1
+    },
+    {
+      "id": "en_fast",
+      "reference": "What is a risk assessment?",
+      "transcript": "What is the risk of deathment?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-gb-x-rp",
+      "speed_wpm": 190,
+      "noise_sd": 0,
+      "words": 5,
+      "word_errors": 3
+    },
+    {
+      "id": "en_noise",
+      "reference": "What is a life jacket?",
+      "transcript": "What is a life jacket?",
+      "answer": "A lifejacket keeps a person afloat and helps keep the airway above water.",
+      "correct_answer": true,
+      "detected_language": "en",
+      "voice": "en-us",
+      "speed_wpm": 160,
+      "noise_sd": 0.008,
+      "words": 5,
+      "word_errors": 0,
+      "reference_end_to_paint_ms": 1256.62,
+      "vad_end_to_paint_ms": 1279.15
+    },
+    {
+      "id": "ru_clear",
+      "reference": "Что такое оценка риска?",
+      "transcript": "So that's why it's not going to be scary.",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "ru",
+      "speed_wpm": 155,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 11
+    },
+    {
+      "id": "uk_clear",
+      "reference": "Що таке рятувальний жилет?",
+      "transcript": "Що таке м'якува і ливилет?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "uk",
+      "voice": "uk",
+      "speed_wpm": 150,
+      "noise_sd": 0,
+      "words": 4,
+      "word_errors": 4
+    },
+    {
+      "id": "ru_mixed",
+      "reference": "Что такое risk assessment?",
+      "transcript": "to tackle your risk assessment.",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "ru",
+      "speed_wpm": 145,
+      "noise_sd": 0.002,
+      "words": 4,
+      "word_errors": 3
+    },
+    {
+      "id": "uk_fast",
+      "reference": "Що таке якір?",
+      "transcript": "Сотака-яки!",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "",
+      "voice": "uk",
+      "speed_wpm": 185,
+      "noise_sd": 0,
+      "words": 3,
+      "word_errors": 3
+    },
+    {
+      "id": "en_slow",
+      "reference": "What is a cargo hold?",
+      "transcript": "What if I can't go home?",
+      "answer": "",
+      "correct_answer": false,
+      "detected_language": "en",
+      "voice": "en-gb-x-rp",
+      "speed_wpm": 120,
+      "noise_sd": 0.003,
+      "words": 5,
+      "word_errors": 6
+    }
+  ],
+  "accurate_answer_paint_ms": [
+    1256.62,
+    1256.62,
+    1256.62
+  ],
+  "word_error_rate": 0.912
+}

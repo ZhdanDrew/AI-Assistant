@@ -1,0 +1,56 @@
+[
+  {
+    "file": "en_us-1.wav",
+    "language": "en",
+    "reference": "However, due to the slow communication channels, styles in the west could lag behind by 25 to 30 year.",
+    "original": "1003119935936341070.wav",
+    "id": "1904",
+    "split": "test",
+    "config": "en_us"
+  },
+  {
+    "file": "en_us-2.wav",
+    "language": "en",
+    "reference": "All nouns, alongside the word Sie for you, always begin with a capital letter, even in the middle of a sentence.",
+    "original": "10052240106321793346.wav",
+    "id": "1675",
+    "split": "test",
+    "config": "en_us"
+  },
+  {
+    "file": "ru_ru-1.wav",
+    "language": "ru",
+    "reference": "Мадагаскар намного больше других и  является самобытным континентом в том, что касается дикой природы.",
+    "original": "10002861505982796062.wav",
+    "id": "1781",
+    "split": "test",
+    "config": "ru_ru"
+  },
+  {
+    "file": "ru_ru-2.wav",
+    "language": "ru",
+    "reference": "Во всех научных вопросах, включая психологию, были приняты взгляды Аристотеля.",
+    "original": "10008070632189747443.wav",
+    "id": "1926",
+    "split": "test",
+    "config": "ru_ru"
+  },
+  {
+    "file": "uk_ua-1.wav",
+    "language": "uk",
+    "reference": "Жінки: усім подорожнім жінкам радять казати, що вони заміжні, незалежно від справжнього сімейного стану.",
+    "original": "10021730821550109934.wav",
+    "id": "1982",
+    "split": "test",
+    "config": "uk_ua"
+  },
+  {
+    "file": "uk_ua-2.wav",
+    "language": "uk",
+    "reference": "Такі батьки можуть вирішити створити для своєї дитини план всиновлення.",
+    "original": "10046655283476675991.wav",
+    "id": "1941",
+    "split": "test",
+    "config": "uk_ua"
+  }
+]
