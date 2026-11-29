@@ -292,6 +292,41 @@ class ConversationDesktopTests(unittest.TestCase):
             )
         )
 
+    def test_short_confirmation_after_vad_split_keeps_the_subject(self):
+        engine = self.w.engine
+        pairs = (
+            ("The Earth moves with us.", "Doesn't it?"),
+            ("Судно следует на восток.", "Не так ли?"),
+            ("Ми рухаємося разом із Землею.", "Чи не так?"),
+        )
+        for n, (statement, tag) in enumerate(pairs):
+            with self.subTest(tag=tag):
+                first = Speech(2 * n + 1, n * 5, n * 5 + 1, n * 5 + 1.4)
+                last = Speech(2 * n + 2, n * 5 + 1.36, n * 5 + 2, n * 5 + 2.3)
+                q = statement + " " + tag
+                self.w.kb.save_qa(q, "Confirmed.")
+                for turn, words in ((first, statement), (last, tag)):
+                    engine.call(engine.speech_event, "speech", turn)
+                    engine.call(engine.speech_event, "final", (turn, words, ""))
+                self.until(
+                    lambda: self.w.question == q and self.w.answer == "Confirmed."
+                )
+        self.assertEqual(len(self.w.transcript.entries), len(pairs))
+        first = Speech(7, 17, 18, 18.3)
+        second = Speech(8, 18.4, 19.4, 19.8)
+        for turn, words in (
+            (first, "Here is the next subject."),
+            (second, "What is a lifeboat?"),
+        ):
+            engine.call(engine.speech_event, "speech", turn)
+            engine.call(engine.speech_event, "final", (turn, words, "en"))
+        self.until(
+            lambda: (
+                self.w.question == "What is a lifeboat?"
+                and "survival craft" in self.w.answer
+            )
+        )
+
     def test_overload_drains_without_losing_questions(self):
         w = self.w
         gate = asyncio.Event()

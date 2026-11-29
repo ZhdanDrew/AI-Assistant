@@ -20,6 +20,19 @@ def norm(text):
     )
 
 
+def is_question_tag(text):
+    """A short confirmation attached to a preceding statement in spoken dialogue."""
+    return bool(
+        re.fullmatch(
+            r"(?:right|correct|is that right|"
+            r"(?:am|is|are|was|were|do|does|did|can|could|will|would|has|have|should)(?:n t| not)? "
+            r"(?:i|it|they|we|you|he|she)|"
+            r"(?:(?:\w+ )?не так(?: ли)?|так ведь|так|да|правда|правильно|вірно|авжеж))",
+            norm(text),
+        )
+    )
+
+
 def language(text):
     t = norm(text)
     if not re.search("[а-яіїєґ]", t):

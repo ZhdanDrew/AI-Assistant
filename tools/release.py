@@ -34,7 +34,13 @@ def main():
         raise RuntimeError("Build the Windows executable first")
     for name in ("README.md", "THIRD_PARTY.md", "PROJECT_STATUS.md"):
         copy2(ROOT / name, APP / name)
-    for name in ("REPORT.md", "results.json", "questions.jsonl"):
+    for name in (
+        "REPORT.md",
+        "results.json",
+        "questions.jsonl",
+        "continuous-hour.json",
+        "continuous-confirmation-retest.json",
+    ):
         destination = APP / "benchmarks" / name
         destination.parent.mkdir(exist_ok=True)
         copy2(ROOT / "benchmarks" / name, destination)

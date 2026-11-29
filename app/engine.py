@@ -13,7 +13,7 @@ import httpx
 from .config import api_key
 from .billing import Limit
 from .cloud import Cloud
-from .language import Intent, NAMES, norm, parse
+from .language import Intent, NAMES, is_question_tag, norm, parse
 from .speech import Listener, LocalSpeech
 
 
@@ -251,13 +251,20 @@ class Engine:
             self.last_partial[turn.serial] = (normalized, text, lang, confirmed)
             if len(normalized) >= 5 and (confirmed or text.rstrip().endswith("?")):
                 if self.spec is None or self.spec.done():
-                    self.spec = asyncio.create_task(self.preview(text))
+                    self.spec = asyncio.create_task(
+                        self.preview(self.complete_fragment(turn, text))
+                    )
             if turn.endpoint:
                 self.early_answer(turn)
             return
         self.turns.pop(turn.serial)
         self.last_partial.pop(turn.serial, None)
         draft = self.provisional.pop(turn.serial, None)
+        text = self.complete_fragment(turn, text)
+        if text and (
+            not self.speech_tail or turn.capture >= self.speech_tail[0].capture
+        ):
+            self.speech_tail = (turn, text)
         if draft and (not text or norm(text) == draft):
             return
         trace.update(
@@ -266,17 +273,6 @@ class Engine:
             final_transcript=perf_counter(),
         )
         intent = parse(text, self.s)
-        if self.speech_tail:
-            previous, fragment = self.speech_tail
-            if (
-                0 <= turn.capture - previous.endpoint <= 1.15
-                and not parse(fragment, self.s).question
-                and not intent.question
-            ):
-                text = fragment + " " + text
-                intent = parse(text, self.s)
-        if not self.speech_tail or turn.capture >= self.speech_tail[0].capture:
-            self.speech_tail = (turn, text)
         if intent.question or (norm(text), intent.target) in self.kb.answers:
             self.submit(text, trace=trace, detected=lang, gen=gen, revised=bool(draft))
         elif draft:
@@ -286,6 +282,19 @@ class Engine:
             self.write_history(self.kb.retract_turn, key)
             self.emit("retract", (gen, key))
 
+    def complete_fragment(self, turn, text):
+        if not text or not self.speech_tail:
+            return text
+        previous, fragment = self.speech_tail
+        # The VAD includes up to 160 ms of leading audio on a new segment.
+        if not -0.16 <= turn.capture - previous.endpoint <= 1.15:
+            return text
+        if parse(fragment, self.s).question or (
+            parse(text, self.s).question and not is_question_tag(text)
+        ):
+            return text
+        return (fragment + " " + text)[-4000:]
+
     def early_answer(self, turn):
         partial = self.last_partial.get(turn.serial)
         if (
@@ -294,7 +303,8 @@ class Engine:
             or turn.serial not in self.turns
         ):
             return
-        normalized, text, lang, confirmed = partial
+        _, text, lang, confirmed = partial
+        text = self.complete_fragment(turn, text)
         intent = parse(text, self.s)
         if not intent.question or not text.rstrip().endswith(("?", ".")):
             return
@@ -302,7 +312,7 @@ class Engine:
             return
         gen, trace = self.turns[turn.serial]
         trace.update(last_speech=turn.last_voice, endpoint=turn.endpoint)
-        self.provisional[turn.serial] = normalized
+        self.provisional[turn.serial] = norm(text)
         self.submit(text, trace=trace.copy(), detected=lang, gen=gen)
 
     def cancel_provisional(self, key):

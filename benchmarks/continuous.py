@@ -174,6 +174,15 @@ def run(seconds, output, temp):
         "matched": len(matched),
         "missed_at_seconds": missed,
         "extra_entries": len(answers) - len(matched),
+        "unmatched_or_unanswered": [
+            {
+                "speech_end_seconds": round(record["speech"] - origin, 2),
+                "transcript": record["text"],
+                "answered": "first_text" in record,
+            }
+            for key, record in answers.items()
+            if key not in matched or "first_text" not in record
+        ],
         "answers": sum("first_text" in a for a in answers.values()),
         "rendered_answers": len(set(answers).intersection(paints)),
         "speech_to_text_ms_p50_p95_p99": percentiles(
@@ -208,7 +217,7 @@ def run(seconds, output, temp):
         "status_messages": sorted(set(problems)),
     }
     output.write_text(json.dumps(result, indent=2, ensure_ascii=False), "utf-8")
-    print(json.dumps(result, ensure_ascii=False), flush=True)
+    print(json.dumps(result), flush=True)
     w.close()
     return (
         not errors

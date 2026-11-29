@@ -1,0 +1,44 @@
+{
+  "audio_seconds": 140,
+  "elapsed_seconds": 141.4,
+  "expected": 6,
+  "submitted": 6,
+  "matched": 6,
+  "missed_at_seconds": [],
+  "extra_entries": 0,
+  "unmatched_or_unanswered": [],
+  "answers": 6,
+  "rendered_answers": 6,
+  "speech_to_text_ms_p50_p95_p99": [
+    587.6,
+    665.0,
+    665.8
+  ],
+  "speech_to_paint_ms_p50_p95_p99": [
+    591.3,
+    666.0,
+    666.8
+  ],
+  "capture_frames_dropped_frames_dropped_segments": [
+    [
+      7035,
+      0,
+      0
+    ]
+  ],
+  "rss_mib_first_warm_peak_last": [
+    822.7,
+    1199.3,
+    1199.7,
+    1199.7
+  ],
+  "max_gui_heartbeat_gap_s": 1.028,
+  "listening_transitions": [
+    true,
+    false
+  ],
+  "device": "cuda",
+  "qt_platform": "offscreen",
+  "errors": [],
+  "status_messages": []
+}
