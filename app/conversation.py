@@ -203,10 +203,12 @@ class Messages(QStyledItemDelegate):
         doc.setDefaultStyleSheet(
             f"body {{color:{color};}} p {{margin:0 0 3px;}} a {{color:#78bbf3;}}"
         )
+        small = self.overlay and self.s.layout == "minimal"
+        label = escape(m.question)
+        if not small:
+            label = f"<b>{label}</b>"
         question = (
-            ""
-            if self.overlay and self.s.layout == "minimal" and m.answer
-            else f'<p style="font-size:{max(13, size - 5)}px"><b>{escape(m.question)}</b></p>'
+            f'<p style="font-size:{max(12, size - (9 if small else 5))}px">{label}</p>'
         )
         doc.setHtml(
             f"<body>{question}<p>{rich_answer(m) or '…'}</p>"

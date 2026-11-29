@@ -116,7 +116,7 @@ class Overlay(QWidget):
             self.setGeometry(*s.geometry)
             if not any(
                 sc.availableGeometry().intersects(
-                    QRect(self.x(),self.y(),min(self.width(),100),24)
+                    QRect(self.x(), self.y(), min(self.width(), 100), 24)
                 )
                 for sc in QApplication.screens()
             ):

@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QMouseEvent, QWindow
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -18,6 +18,7 @@ from app.billing import Ledger
 from app.cloud import Cloud
 from app.config import Settings
 from app.language import parse
+from app.overlay import Overlay
 from app.speech import Listener, Realtime
 from app.ui import Window
 
@@ -141,6 +142,42 @@ class ConversationDesktopTests(unittest.TestCase):
                 view.delegate.document(w.transcript.index(0)).size().height() > narrow
             )
         )
+
+    def test_restore_on_secondary_screen_and_recover_after_unplug(self):
+        primary, left = Mock(), Mock()
+        primary.availableGeometry.return_value = QRect(0, 0, 1280, 720)
+        left.availableGeometry.return_value = QRect(-1600, -120, 1600, 900)
+        saved = QRect(-500, 60, 340, 170)
+        settings = Settings(geometry=list(saved.getRect()))
+        with patch.object(QApplication, "primaryScreen", return_value=primary):
+            for connected, expected in (
+                ([primary, left], saved.topLeft()),
+                ([primary], QPoint(0, 0)),
+            ):
+                with patch.object(QApplication, "screens", return_value=connected):
+                    overlay = Overlay(settings, self.w.transcript)
+                    self.assertEqual(overlay.geometry().topLeft(), expected)
+                    self.assertEqual(overlay.size(), saved.size())
+                    overlay.close()
+
+    def test_session_only_history_survives_switch_until_exit(self):
+        w = self.w
+        first = w.profile_key
+        second = w.profiles.create("Another subject")
+        w.changed("save_history", False)
+        w.engine.call(w.engine.submit, "What is a lifeboat?")
+        self.until(lambda: "survival craft" in w.answer)
+        w.switch_profile(second)
+        self.until(lambda: w.profile_key == second and not w.profile_busy)
+        self.assertFalse(w.transcript.entries)
+        w.switch_profile(first)
+        self.until(lambda: w.profile_key == first and not w.profile_busy)
+        self.assertIn("survival craft", w.answer)
+        self.assertEqual(len(w.transcript.entries), 1)
+        self.assertFalse(w.kb.rows("SELECT id FROM history"))
+        w.close()
+        self.w = Window()
+        self.assertFalse(self.w.transcript.entries)
 
     def test_listening_and_resize_during_two_overlapping_answers(self):
         w = self.w

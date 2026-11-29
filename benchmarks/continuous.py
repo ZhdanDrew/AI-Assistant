@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import psutil
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from app.config import Settings
@@ -44,12 +45,18 @@ def make_audio(path, seconds, examples):
 
 def run(seconds, output, temp):
     os.environ["INSTANT_INTERVIEW_HOME"] = str(temp)
+    if os.name == "nt" and os.getenv("QT_QPA_PLATFORM") == "offscreen":
+        os.environ.setdefault(
+            "QT_QPA_FONTDIR", str(Path(os.environ["WINDIR"]) / "Fonts")
+        )
     examples = json.loads(
         (Path(__file__).parent / "human/questions.json").read_text("utf-8")
     )
     wav = temp / "continuous.wav"
     slots = make_audio(wav, seconds, examples)
     app = QApplication.instance() or QApplication([])
+    if not QFontDatabase.families():
+        raise RuntimeError("The Qt platform requires fonts for the rendering benchmark")
     w = Window(
         Settings(
             performance="balanced",
@@ -196,6 +203,7 @@ def run(seconds, output, temp):
         "max_gui_heartbeat_gap_s": round(max(np.diff([0, *ticks])), 3),
         "listening_transitions": listening,
         "device": getattr(w.engine.local, "device", None),
+        "qt_platform": app.platformName(),
         "errors": errors,
         "status_messages": sorted(set(problems)),
     }
@@ -204,9 +212,15 @@ def run(seconds, output, temp):
     w.close()
     return (
         not errors
+        and bool(slots)
         and bool(capture)
-        and len(matched) == len(slots)
+        and all(
+            frames > 0 and dropped == segments == 0
+            for frames, dropped, segments in capture
+        )
+        and len(answers) == len(matched) == len(slots)
         and all("first_text" in a for a in answers.values())
+        and result["rendered_answers"] == len(answers)
         and elapsed >= seconds
         and listening == [True, False]
     )

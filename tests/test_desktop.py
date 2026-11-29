@@ -71,6 +71,10 @@ class DesktopTests(unittest.TestCase):
             9000, 2**62, "Subject", "en", answer="Maritime English", painted=True
         )
         model.add(m)
+        self.assertIn(
+            "Subject",
+            overlay.chat.delegate.document(model.index(model.row(m.key))).toPlainText(),
+        )
         overlay.chat.bottom()
         self.app.processEvents()
         image = overlay.grab().toImage().convertToFormat(QImage.Format_RGBA8888)
